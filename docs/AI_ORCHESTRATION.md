@@ -193,7 +193,8 @@ Public Messages API documentation checked on 2026-12-01
 - header `x-api-key` carries the credential;
 - body field `max_tokens` is required, and the adapter sends 8192;
 - system prompt text is sent in the top-level `system` field, not as a `messages` role;
-- reply text is read from `content` blocks whose `type` is `text`.
+- reply text is read from `content` blocks whose `type` is `text`;
+- a `stop_reason` of `max_tokens` is a partial result, not accepted output.
 
 Required server-side environment when Anthropic is selected:
 

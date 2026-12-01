@@ -23,7 +23,8 @@ const anthropicContentBlockSchema = z
 
 const anthropicMessageSchema = z
 	.object({
-		content: z.array(anthropicContentBlockSchema).optional()
+		content: z.array(anthropicContentBlockSchema).optional(),
+		stop_reason: z.string().nullable().optional()
 	})
 	.passthrough();
 
@@ -162,6 +163,15 @@ export class AnthropicStoryModuleProvider implements StoryModuleProvider {
 
 			const rawText = extractResponseText(parsed.data);
 
+			if (parsed.data.stop_reason === 'max_tokens') {
+				return this.failure(
+					'PARTIAL_MODULE_RESULT',
+					`Anthropic stopped because the ${this.maxTokens}-token output budget was exhausted. The module result is incomplete.`,
+					startedAt,
+					rawText
+				);
+			}
+
 			if (!rawText) {
 				return this.failure(
 					'SCHEMA_VALIDATION_FAILED',
@@ -200,7 +210,8 @@ export class AnthropicStoryModuleProvider implements StoryModuleProvider {
 	private failure(
 		code: StoryModuleProviderFailure['code'],
 		message: string,
-		startedAt: number
+		startedAt: number,
+		rawText?: string
 	): StoryModuleProviderFailure {
 		return {
 			success: false,
@@ -209,7 +220,8 @@ export class AnthropicStoryModuleProvider implements StoryModuleProvider {
 			provider: 'anthropic',
 			model: this.model,
 			latencyMs: elapsedMs(startedAt),
-			generatedAt: this.now().toISOString()
+			generatedAt: this.now().toISOString(),
+			...(rawText ? { rawText } : {})
 		};
 	}
 }

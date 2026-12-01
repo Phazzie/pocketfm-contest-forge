@@ -206,6 +206,28 @@ describe('Anthropic story module provider', () => {
 		}
 	});
 
+	it('marks a max_tokens stop as a partial result instead of accepted output', async () => {
+		const provider = new AnthropicStoryModuleProvider({
+			apiKey: 'test-key',
+			model: 'claude-sonnet-5',
+			fetch: async () =>
+				jsonResponse({
+					stop_reason: 'max_tokens',
+					content: [{ type: 'text', text: '{"variants":[' }]
+				}),
+			now: fixedNow
+		});
+
+		const result = await provider.generateModuleJson(providerRequest);
+
+		expect(result.success).toBe(false);
+		if (!result.success) {
+			expect(result.code).toBe('PARTIAL_MODULE_RESULT');
+			expect(result.message).toContain('token output budget');
+			expect(result.rawText).toBe('{"variants":[');
+		}
+	});
+
 	it('fails closed when a provider response has no text block', async () => {
 		const provider = new AnthropicStoryModuleProvider({
 			apiKey: 'test-key',
