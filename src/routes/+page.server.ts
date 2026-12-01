@@ -5,7 +5,7 @@ import { fail, type Actions } from '@sveltejs/kit';
 import { createInitialStoryStudioRun } from '$lib/application/createInitialStoryStudioRun';
 import { defaultForgeRequest } from '$lib/application/defaultForgeRequest';
 import { RunLiveStoryStudio } from '$lib/application/runLiveStoryStudio';
-import { createXaiStoryModuleProviderFromEnv } from '$lib/adapters/ai/xaiStoryModuleProvider';
+import { createStoryModuleProviderFromEnv } from '$lib/adapters/ai/storyModuleProviderFactory';
 import { InMemoryContestResearchRepository } from '$lib/adapters/research/inMemoryContestResearchRepository';
 import type { ForgeRequest, RiskTolerance } from '$lib/core/contracts/contestForgeContract';
 import {
@@ -84,7 +84,7 @@ export const actions: Actions = {
 			});
 		}
 
-		const provider = createXaiStoryModuleProviderFromEnv(env, {
+		const provider = createStoryModuleProviderFromEnv(env, {
 			timeoutMs: LIVE_STORY_STUDIO_PROVIDER_TIMEOUT_MS
 		});
 		const storyStudio = await new RunLiveStoryStudio(

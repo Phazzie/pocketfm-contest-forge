@@ -78,9 +78,13 @@ export async function run() {
 			);
 		}
 
-		if (artifact.provenance?.provider !== 'xai') {
+		const provider = artifact.provenance?.provider;
+		const expectedProvider = process.env.LIVE_AI_SMOKE_PROVIDER;
+		const allowedProviders = expectedProvider ? [expectedProvider] : ['xai', 'anthropic'];
+
+		if (!provider || !allowedProviders.includes(provider)) {
 			throw new Error(
-				`Expected xai provider for ${artifactId}, received ${artifact.provenance?.provider ?? 'none'}.`
+				`Expected ${allowedProviders.join(' or ')} provider for ${artifactId}, received ${provider ?? 'none'}.`
 			);
 		}
 	}

@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- Added an Anthropic Messages API story-module provider behind the existing provider port. `STORY_AI_PROVIDER=anthropic` selects it and requires `ANTHROPIC_API_KEY` and `STORY_AI_MODEL`; an unset provider still uses xAI. Unknown provider values fail closed. The live smoke script accepts `xai` or `anthropic`, or `LIVE_AI_SMOKE_PROVIDER` when a run must match one provider.
+- Archived the finished story-module work order to `docs/history/2026-05-26-story-module-platform-spec.md` and removed it from the next-execution-plan reading list.
 - Added a provider quota/billing failure code so xAI credit, billing, monthly spend, and provider
   rate-limit blocks surface as clear fail-closed Story Studio artifact issues, including common
   `rate-limit`, `rate_limit`, and `usage_limit` provider wording.

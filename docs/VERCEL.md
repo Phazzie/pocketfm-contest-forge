@@ -25,19 +25,22 @@ Deployment currently needs one of:
 
 Current fixture-demo mode requires no secrets. Live AI work must keep secrets server-side only.
 
-Live xAI variables:
+Live provider variables:
 
-- `XAI_API_KEY`
-- `STORY_AI_PROVIDER=xai`
-- `STORY_AI_MODEL=grok-4.20-multi-agent`
-- `STORY_AI_REASONING_EFFORT=medium`
+- `STORY_AI_PROVIDER=xai` by default. `anthropic` selects the Anthropic adapter. Any other value fails closed.
+- `XAI_API_KEY` when the provider is xAI
+- `STORY_AI_MODEL=grok-4.20-multi-agent` for xAI, unless overridden for a deliberate test
+- `STORY_AI_REASONING_EFFORT=medium` for xAI
+- `ANTHROPIC_API_KEY` when the provider is Anthropic
+- `STORY_AI_MODEL` is required for Anthropic. The adapter does not invent a model id.
 - `STORY_AI_ACCESS_CODE`
 
 Do not expose provider credentials through `PUBLIC_` variables.
 
-The xAI adapter calls `https://api.x.ai/v1/responses` from server-side code and returns raw model
-text plus provider diagnostics. Client components must not import provider creation helpers or read
-private env values.
+The selected adapter calls its provider from server-side code and returns raw model text plus
+provider diagnostics. xAI posts to `https://api.x.ai/v1/responses`. Anthropic posts to
+`https://api.anthropic.com/v1/messages`. Client components must not import provider creation helpers
+or read private env values.
 
 `STORY_AI_ACCESS_CODE` is enforced before paid provider calls. Without it, the live Story Studio
 action returns an unavailable state and does not call xAI. The current per-client limiter is
