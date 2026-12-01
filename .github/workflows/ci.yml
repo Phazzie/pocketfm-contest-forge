@@ -16,7 +16,8 @@ concurrency:
 jobs:
   verify:
     name: Verify
-    runs-on: ubuntu-latest
+    # ubuntu-latest is 26.04, and Playwright 1.60 cannot install Chromium dependencies there.
+    runs-on: ubuntu-24.04
     timeout-minutes: 20
 
     steps:

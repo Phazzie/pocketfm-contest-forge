@@ -173,18 +173,48 @@ Required provider account state:
 - If xAI returns billing or permission `HTTP 403`, Story Studio must fail closed and the deployed
   smoke cannot prove an accepted live run until credits or spend limits are restored.
 
-No xAI call is allowed from Svelte client code. The next public-MVP slice must instantiate this
-adapter only from server-side load/action code or a server-only application service.
+No provider call is allowed from Svelte client code. Server-side load and action code select the
+adapter through `createStoryModuleProviderFromEnv`.
 
-`src/routes/+page.server.ts` now exposes the production server-side live path through the
-`runLiveStudio` form action. It passes private env values into the xAI adapter on the server,
-authorizes the request with `STORY_AI_ACCESS_CODE`, applies a small per-client in-memory rate limit,
-and returns a `StoryStudioResponse` for the UI to render. Provider failures remain visible as failed
-or locked story artifacts; the action does not replace them with fixture prose.
+## Anthropic Adapter
+
+`src/lib/adapters/ai/anthropicStoryModuleProvider.ts` implements the same `StoryModuleProvider` port
+for the Anthropic Messages API. Story modules, prompts, quality gates, and the page stay shared.
+The factory in `src/lib/adapters/ai/storyModuleProviderFactory.ts` returns this adapter only when
+`STORY_AI_PROVIDER=anthropic`. Unset or `xai` keeps the xAI adapter. Any other value fails closed
+and does not call a provider.
+
+Public Messages API documentation checked on 2026-12-01
+(`https://platform.claude.com/docs/en/api/messages` and
+`https://platform.claude.com/docs/en/build-with-claude/working-with-messages`) fixes the transport:
+
+- endpoint: `https://api.anthropic.com/v1/messages`;
+- header `anthropic-version: 2026-10-21`;
+- header `x-api-key` carries the credential;
+- body field `max_tokens` is required, and the adapter sends 8192;
+- system prompt text is sent in the top-level `system` field, not as a `messages` role;
+- reply text is read from `content` blocks whose `type` is `text`;
+- a `stop_reason` of `max_tokens` is a partial result, not accepted output.
+
+Required server-side environment when Anthropic is selected:
+
+- `ANTHROPIC_API_KEY`
+- `STORY_AI_PROVIDER=anthropic`
+- `STORY_AI_MODEL` set to the Messages API model id for that run
+
+The adapter does not default a model id. A missing model fails closed before fetch. This slice does
+not call Anthropic and does not prove prose quality.
+
+`src/routes/+page.server.ts` exposes the production server-side live path through the
+`runLiveStudio` form action. It passes private env values into the provider selected by
+`STORY_AI_PROVIDER` on the server, authorizes the request with `STORY_AI_ACCESS_CODE`, applies a
+small per-client in-memory rate limit, and returns a `StoryStudioResponse` for the UI to render.
+Provider failures remain visible as failed or locked story artifacts; the action does not replace
+them with fixture prose.
 
 The production action also respects the writer's selected mechanisms before spending provider calls.
 `cold-open-lab`, `binge-debt-ledger`, `cliffhanger-futures`, and `trope-mutation-lab` run only when
-their matching mechanism is selected; otherwise their artifacts remain locked and no xAI request is
+their matching mechanism is selected; otherwise their artifacts remain locked and no provider request is
 made for that module. `council-review` runs only after the prior live artifacts are accepted.
 
 The route uses a deployment-specific budget for the full Story Studio chain. The SvelteKit Vercel

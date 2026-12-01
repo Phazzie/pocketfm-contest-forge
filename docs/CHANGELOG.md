@@ -4,6 +4,10 @@
 
 ## Unreleased
 
+- Updated dependencies so `npm audit --audit-level=moderate` passes again, including SvelteKit 3. Kit configuration now lives in `kit.config.js` and is passed to the Vite plugin, because SvelteKit 3 no longer reads `svelte.config.js`. Private environment variables are declared in `src/env.ts` and read from `$app/env/private`. Missing values still fail closed.
+- Pinned the Verify job to Ubuntu 24.04 so Playwright 1.60 can install Chromium. The current `ubuntu-latest` image is 26.04, which that Playwright release does not support.
+- Added an Anthropic Messages API story-module provider behind the existing provider port. A `max_tokens` stop is returned as a partial result instead of accepted output. `STORY_AI_PROVIDER=anthropic` selects it and requires `ANTHROPIC_API_KEY` and `STORY_AI_MODEL`; an unset provider still uses xAI. Unknown provider values fail closed. The live smoke script accepts `xai` or `anthropic`, or `LIVE_AI_SMOKE_PROVIDER` when a run must match one provider.
+- Archived the finished story-module work order to `docs/history/2026-05-26-story-module-platform-spec.md` and removed it from the next-execution-plan reading list.
 - Added a provider quota/billing failure code so xAI credit, billing, monthly spend, and provider
   rate-limit blocks surface as clear fail-closed Story Studio artifact issues, including common
   `rate-limit`, `rate_limit`, and `usage_limit` provider wording.

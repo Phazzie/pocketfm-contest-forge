@@ -5,7 +5,7 @@ import { spawnSync } from 'node:child_process';
 
 const trackedFiles = git(['ls-files'])
 	.split('\n')
-	.filter((filePath) => /^(src|scripts)\/|^(eslint|svelte|vite)\.config\./.test(filePath))
+	.filter((filePath) => /^(src|scripts)\/|^(eslint|kit|vite)\.config\./.test(filePath))
 	.filter(Boolean);
 const issues = [];
 

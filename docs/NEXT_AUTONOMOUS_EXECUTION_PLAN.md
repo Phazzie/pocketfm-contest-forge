@@ -87,7 +87,6 @@ Read these files before editing:
 - `docs/PROSE_QUALITY.md`
 - `docs/TRACKING.md`
 - `docs/HOOKS_AND_AUTOMATION.md`
-- `docs/AUTONOMOUS_WORK_SPEC.md`
 
 Key terms:
 

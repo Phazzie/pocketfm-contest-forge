@@ -4,7 +4,7 @@ import { spawnSync } from 'node:child_process';
 import path from 'node:path';
 import process from 'node:process';
 
-const lintTargets = ['src', 'scripts', 'eslint.config.js', 'svelte.config.js', 'vite.config.ts'];
+const lintTargets = ['src', 'scripts', 'eslint.config.js', 'kit.config.js', 'vite.config.ts'];
 
 runLocalBin('prettier', ['--check', '.']);
 runLocalBin('eslint', lintTargets, {

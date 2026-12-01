@@ -1,3 +1,5 @@
+Historical document. Do not execute this work order. The story module platform it describes is already built.
+
 <!-- Created: 2026-05-26 13:08 -->
 
 # Autonomous Work Spec
