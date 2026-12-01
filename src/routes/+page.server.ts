@@ -1,6 +1,13 @@
 // Created: 2026-05-26 01:35
 
-import { env } from '$env/dynamic/private';
+import {
+	ANTHROPIC_API_KEY,
+	STORY_AI_ACCESS_CODE,
+	STORY_AI_MODEL,
+	STORY_AI_PROVIDER,
+	STORY_AI_REASONING_EFFORT,
+	XAI_API_KEY
+} from '$app/env/private';
 import { fail, type Actions } from '@sveltejs/kit';
 import { createInitialStoryStudioRun } from '$lib/application/createInitialStoryStudioRun';
 import { defaultForgeRequest } from '$lib/application/defaultForgeRequest';
@@ -49,7 +56,7 @@ export const actions: Actions = {
 		const submittedRequest = parseForgeRequest(formData);
 		const clientKey = safeClientAddress(getClientAddress);
 		const accessFailure = verifyLiveAiAccessCode({
-			configuredAccessCode: env['STORY_AI_ACCESS_CODE'],
+			configuredAccessCode: STORY_AI_ACCESS_CODE,
 			submittedAccessCode: stringValue(formData, 'accessCode'),
 			clientKey
 		});
@@ -84,9 +91,18 @@ export const actions: Actions = {
 			});
 		}
 
-		const provider = createStoryModuleProviderFromEnv(env, {
-			timeoutMs: LIVE_STORY_STUDIO_PROVIDER_TIMEOUT_MS
-		});
+		const provider = createStoryModuleProviderFromEnv(
+			{
+				ANTHROPIC_API_KEY,
+				STORY_AI_MODEL,
+				STORY_AI_PROVIDER,
+				STORY_AI_REASONING_EFFORT,
+				XAI_API_KEY
+			},
+			{
+				timeoutMs: LIVE_STORY_STUDIO_PROVIDER_TIMEOUT_MS
+			}
+		);
 		const storyStudio = await new RunLiveStoryStudio(
 			research,
 			provider,
