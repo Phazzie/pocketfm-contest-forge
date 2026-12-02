@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- UI smoke cleanup now treats a zombie-only server process group as stopped. A terminated grandchild can remain in the group when PID 1 does not reap orphans, and a signal probe still succeeds for that zombie.
+- Preview UI smoke now refuses to start `vite preview` without the production server manifest from `npm run build`, and fails if the preview server process group is still running after cleanup. CI still runs `npm run verify` before `npm run verify:ui`.
 - Replaced the deprecated SvelteKit `$lib` alias with Node `#lib` subpath imports. Imports now use explicit module extensions, and Kit config no longer sets `alias`.
 - Updated dependencies so `npm audit --audit-level=moderate` passes again, including SvelteKit 3. Kit configuration now lives in `kit.config.js` and is passed to the Vite plugin, because SvelteKit 3 no longer reads `svelte.config.js`. Private environment variables are declared in `src/env.ts` and read from `$app/env/private`. Missing values still fail closed.
 - Pinned the Verify job to Ubuntu 24.04 so Playwright 1.60 can install Chromium. The current `ubuntu-latest` image is 26.04, which that Playwright release does not support.
