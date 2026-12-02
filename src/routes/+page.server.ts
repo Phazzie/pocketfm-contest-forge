@@ -3,8 +3,6 @@
 import {
 	ANTHROPIC_API_KEY,
 	STORY_AI_ACCESS_CODE,
-	STORY_AI_MODEL,
-	STORY_AI_PROVIDER,
 	STORY_AI_REASONING_EFFORT,
 	XAI_API_KEY
 } from '$app/env/private';
@@ -21,6 +19,11 @@ import {
 	validateForgeRequest
 } from '#lib/core/contracts/contestForgeContract.js';
 import type { StoryStudioResponse } from '#lib/core/contracts/storyStudioContract.js';
+import {
+	defaultLiveModelId,
+	findLiveModelChoice,
+	liveModelChoices
+} from '#lib/core/domain/liveModelCatalog.js';
 import { mechanismCatalog } from '#lib/core/domain/mechanisms.js';
 import { consumeLiveAiQuota, verifyLiveAiAccessCode } from '#lib/server/liveAiAccess.js';
 import { defaultStoryModuleRegistry } from '#lib/story-modules/registry.js';
@@ -46,7 +49,8 @@ export async function load() {
 		initialStudioRuns,
 		defaultRequest: defaultForgeRequest,
 		briefs: research.list(),
-		mechanisms: mechanismCatalog
+		mechanisms: mechanismCatalog,
+		liveModels: liveModelChoices
 	};
 }
 
@@ -80,6 +84,32 @@ export const actions: Actions = {
 			});
 		}
 
+		const modelChoice = findLiveModelChoice(
+			stringValue(formData, 'storyAiModel', defaultLiveModelId)
+		);
+
+		if (!modelChoice) {
+			const storyStudio = {
+				success: false as const,
+				error: {
+					code: 'CONTRACT_INVALID' as const,
+					message: 'Choose a supported live model.',
+					issues: [
+						{
+							field: 'storyAiModel',
+							message: 'That model is not available.',
+							severity: 'error' as const
+						}
+					]
+				}
+			};
+
+			return fail(400, {
+				submittedRequest,
+				storyStudio
+			});
+		}
+
 		const quotaFailure = consumeLiveAiQuota({ clientKey });
 
 		if (quotaFailure) {
@@ -94,8 +124,8 @@ export const actions: Actions = {
 		const provider = createStoryModuleProviderFromEnv(
 			{
 				ANTHROPIC_API_KEY,
-				STORY_AI_MODEL,
-				STORY_AI_PROVIDER,
+				STORY_AI_MODEL: modelChoice.id,
+				STORY_AI_PROVIDER: modelChoice.provider,
 				STORY_AI_REASONING_EFFORT,
 				XAI_API_KEY
 			},

@@ -7,10 +7,12 @@
 		MechanismId
 	} from '#lib/core/contracts/contestForgeContract.js';
 	import type { mechanismCatalog } from '#lib/core/domain/mechanisms.js';
+	import type { liveModelChoices } from '#lib/core/domain/liveModelCatalog.js';
 
 	interface Props {
 		briefs: ContestBrief[];
 		mechanisms: typeof mechanismCatalog;
+		liveModels: typeof liveModelChoices;
 		selectedGenre: ContestGenre;
 		workingTitle: string;
 		protagonistName: string;
@@ -21,6 +23,7 @@
 		minutesPerEpisode: number;
 		riskLevel: number;
 		selectedMechanisms: MechanismId[];
+		selectedModel: string;
 		liveAccessCode: string;
 		isLiveSubmitting: boolean;
 		onSubmit: () => void;
@@ -39,6 +42,8 @@
 		minutesPerEpisode = $bindable(),
 		riskLevel = $bindable(),
 		selectedMechanisms = $bindable(),
+		liveModels,
+		selectedModel = $bindable(),
 		liveAccessCode = $bindable(),
 		isLiveSubmitting,
 		onSubmit
@@ -125,6 +130,15 @@
 
 	<details class="control-section" open>
 		<summary>Runtime</summary>
+		<label>
+			<span>Model</span>
+			<select name="storyAiModel" bind:value={selectedModel}>
+				{#each liveModels as model (model.id)}
+					<option value={model.id}>{model.label}</option>
+				{/each}
+			</select>
+		</label>
+
 		<div class="number-grid">
 			<label>
 				<span>Episodes</span>

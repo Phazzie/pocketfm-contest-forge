@@ -161,6 +161,7 @@ xAI's model docs checked on 2026-12-02 name `grok-4.7` as the Responses API mode
 `STORY_AI_MODEL` uses that id. `grok-4.20-multi-agent` still runs when `STORY_AI_MODEL` is set to
 it. `STORY_AI_PROVIDER` is matched without case sensitivity, and model ids are lowercased.
 A provider name in `STORY_AI_MODEL`, such as `xai` or `XAI`, fails closed and does not call the API.
+The Story Studio form sends `storyAiModel`. The server accepts only `grok-4.7` and `claude-sonnet-5-5`, and that choice sets the provider for the run.
 
 `reasoning.effort` still accepts `low`, `medium`, `high`, or `xhigh`. The adapter keeps `medium`
 unless `STORY_AI_REASONING_EFFORT` overrides it, because Grok 4.7 reasoning at `high` or `xhigh`
