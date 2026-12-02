@@ -68,6 +68,31 @@ describe('Anthropic story module provider', () => {
 		}
 	});
 
+	it('sends the current Sonnet or Opus API id when the model is a short name', async () => {
+		for (const [submittedModel, apiModel] of [
+			['sonnet', 'claude-sonnet-5-5'],
+			['OPUS', 'claude-opus-5-5']
+		] as const) {
+			const fetchSpy = createFetchSpy(jsonResponse(messageResponse('{"variants":[]}')));
+			const provider = createAnthropicStoryModuleProviderFromEnv(
+				{
+					ANTHROPIC_API_KEY: 'test-key',
+					STORY_AI_PROVIDER: 'anthropic',
+					STORY_AI_MODEL: submittedModel
+				},
+				{
+					fetch: fetchSpy.fetch,
+					now: fixedNow
+				}
+			);
+
+			const result = await provider.generateModuleJson(providerRequest);
+
+			expect(result).toMatchObject({ success: true, model: apiModel });
+			expect(parseRequestBody(fetchSpy.calls[0]?.init.body)).toMatchObject({ model: apiModel });
+		}
+	});
+
 	it('fails closed when STORY_AI_MODEL is missing and does not call fetch', async () => {
 		let calls = 0;
 		const provider = createAnthropicStoryModuleProviderFromEnv(

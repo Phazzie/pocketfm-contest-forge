@@ -161,7 +161,7 @@ xAI's model docs checked on 2026-12-02 name `grok-4.7` as the Responses API mode
 `STORY_AI_MODEL` uses that id. `grok-4.20-multi-agent` still runs when `STORY_AI_MODEL` is set to
 it. `STORY_AI_PROVIDER` is matched without case sensitivity, and model ids are lowercased.
 A provider name in `STORY_AI_MODEL`, such as `xai` or `XAI`, fails closed and does not call the API.
-The Story Studio form sends `storyAiModel`. The server accepts only `grok-4.7` and `claude-sonnet-5-5`, and that choice sets the provider for the run.
+The Story Studio form sends `storyAiModel`. The server accepts `grok-4.7`, `claude-sonnet-5-5`, and `claude-opus-5-5`. `sonnet` and `opus` resolve to the current Claude ids. That choice sets the provider for the run. An unknown id fails closed.
 
 `reasoning.effort` still accepts `low`, `medium`, `high`, or `xhigh`. The adapter keeps `medium`
 unless `STORY_AI_REASONING_EFFORT` overrides it, because Grok 4.7 reasoning at `high` or `xhigh`
@@ -207,9 +207,9 @@ Required server-side environment when Anthropic is selected:
 
 - `ANTHROPIC_API_KEY`
 - `STORY_AI_PROVIDER=anthropic`
-- `STORY_AI_MODEL` set to the Messages API model id for that run
+- `STORY_AI_MODEL` set to `claude-sonnet-5-5`, `claude-opus-5-5`, or the short name `sonnet` or `opus`
 
-The adapter does not default a model id. A missing model fails closed before fetch. This slice does
+The adapter does not default a model id. A missing model fails closed before fetch. `sonnet` and `opus` are the only family names it rewrites, and both point at the current 5.5 Messages API ids checked on 2026-12-02. Any other non-provider model string is sent unchanged so an explicit id still works. This slice does
 not call Anthropic and does not prove prose quality.
 
 `src/routes/+page.server.ts` exposes the production server-side live path through the
