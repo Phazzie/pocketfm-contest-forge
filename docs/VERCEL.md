@@ -29,10 +29,10 @@ Live provider variables:
 
 - `STORY_AI_PROVIDER=xai` by default. `XAI` is accepted. `anthropic` selects the Anthropic adapter. Any other value fails closed.
 - `XAI_API_KEY` when the provider is xAI
-- `STORY_AI_MODEL=grok-4.7` for xAI. Leave it empty to use that default. Do not put `xai` in this variable. The Story Studio form can override this with Grok 4.7 or Claude Sonnet 5.5.
+- `STORY_AI_MODEL=grok-4.7` for xAI. Leave it empty to use that default. Do not put `xai` in this variable. The Story Studio form can override this with Grok 4.7, Claude Sonnet, or Claude Opus.
 - `STORY_AI_REASONING_EFFORT=medium` for xAI
 - `ANTHROPIC_API_KEY` when the provider is Anthropic
-- `STORY_AI_MODEL` is required for Anthropic. The adapter does not invent a model id.
+- `STORY_AI_MODEL` is required for Anthropic when the form does not choose a model. Use `claude-sonnet-5-5`, `claude-opus-5-5`, `sonnet`, or `opus`. The adapter does not invent a model id.
 - `STORY_AI_ACCESS_CODE`
 
 Do not expose provider credentials through `PUBLIC_` variables.

@@ -7,6 +7,7 @@ import type {
 	StoryModuleProviderRequest,
 	StoryModuleProviderResult
 } from '#lib/core/ports/storyModuleProviderPort.js';
+import { findLiveModelChoice } from '#lib/core/domain/liveModelCatalog.js';
 import { isStoryAiProviderName, normalizeStoryAiToken } from './storyAiEnv.js';
 
 export const ANTHROPIC_MESSAGES_ENDPOINT = 'https://api.anthropic.com/v1/messages';
@@ -242,7 +243,9 @@ export function resolveAnthropicStoryModuleProviderEnv(
 ): Pick<AnthropicStoryModuleProviderConfig, 'apiKey' | 'model' | 'configurationIssues'> {
 	const configurationIssues: string[] = [];
 	const provider = normalizeStoryAiToken(env['STORY_AI_PROVIDER']);
-	const model = normalizeStoryAiToken(env['STORY_AI_MODEL']);
+	const submittedModel = normalizeStoryAiToken(env['STORY_AI_MODEL']);
+	const recognizedModel = submittedModel ? findLiveModelChoice(submittedModel) : undefined;
+	const model = recognizedModel?.provider === 'anthropic' ? recognizedModel.id : submittedModel;
 
 	if (provider && provider !== 'anthropic') {
 		configurationIssues.push(
@@ -254,7 +257,7 @@ export function resolveAnthropicStoryModuleProviderEnv(
 		configurationIssues.push('STORY_AI_MODEL is required when STORY_AI_PROVIDER is "anthropic".');
 	} else if (isStoryAiProviderName(model)) {
 		configurationIssues.push(
-			`STORY_AI_MODEL must be a Claude model id such as claude-sonnet-5-5. "${model}" is a provider name and belongs in STORY_AI_PROVIDER.`
+			`STORY_AI_MODEL must be a Claude model id such as claude-sonnet-5-5 or claude-opus-5-5, or the short name "sonnet" or "opus". "${model}" is a provider name and belongs in STORY_AI_PROVIDER.`
 		);
 	}
 
