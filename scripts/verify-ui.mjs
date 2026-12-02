@@ -1,7 +1,7 @@
 // Created: 2026-05-27 14:08
 
 import { spawn } from 'node:child_process';
-import { existsSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
 import path from 'node:path';
@@ -95,12 +95,33 @@ export function processGroupAlive(pid) {
 
 	try {
 		process.kill(-pid, 0);
-		return true;
 	} catch (error) {
 		if (error?.code === 'ESRCH') return false;
 		if (error?.code === 'EPERM') return true;
 		throw error;
 	}
+
+	const members = listProcessGroupMembers(pid);
+	// Zombies still accept signals, but they are not running servers. A PID 1 that does not
+	// reap orphans can leave a terminated grandchild in the group after the leader exits.
+	if (members === null) return true;
+	return members.some((member) => member.state !== 'Z');
+}
+
+export function parseProcStat(stat) {
+	const commandEnd = stat.lastIndexOf(')');
+	const pid = Number.parseInt(stat, 10);
+	if (commandEnd === -1 || !Number.isInteger(pid)) return null;
+
+	const fields = stat
+		.slice(commandEnd + 2)
+		.trim()
+		.split(/\s+/);
+	const state = fields[0];
+	const pgrp = Number.parseInt(fields[2] ?? '', 10);
+	if (!state || !Number.isInteger(pgrp)) return null;
+
+	return { pid, state, pgrp };
 }
 
 export async function assertProcessGroupStopped(child, options = {}) {
@@ -122,6 +143,35 @@ export async function assertProcessGroupStopped(child, options = {}) {
 		}
 
 		await sleep(50);
+	}
+}
+
+function listProcessGroupMembers(pgid) {
+	if (process.platform !== 'linux' || !existsSync('/proc')) return null;
+
+	let entries;
+	try {
+		entries = readdirSync('/proc');
+	} catch {
+		return null;
+	}
+
+	const members = [];
+	for (const entry of entries) {
+		if (!/^\d+$/.test(entry)) continue;
+		const stat = readProcStat(Number(entry));
+		if (!stat || stat.pgrp !== pgid) continue;
+		members.push(stat);
+	}
+
+	return members;
+}
+
+function readProcStat(pid) {
+	try {
+		return parseProcStat(readFileSync(`/proc/${pid}/stat`, 'utf8'));
+	} catch {
+		return null;
 	}
 }
 
