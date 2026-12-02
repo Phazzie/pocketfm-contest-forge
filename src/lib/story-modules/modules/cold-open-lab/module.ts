@@ -8,8 +8,8 @@ import {
 } from './contract';
 import { coldOpenLabFixtureOutput } from './fixtures';
 import { COLD_OPEN_LAB_PROMPT_VERSION } from './prompts';
-import type { StoryModule } from '$lib/story-modules/types';
-import { createFixtureProvenance, moduleCompletedEvent } from '$lib/story-modules/types';
+import type { StoryModule } from '#lib/story-modules/types.js';
+import { createFixtureProvenance, moduleCompletedEvent } from '#lib/story-modules/types.js';
 
 export const coldOpenLabModule: StoryModule<ColdOpenLabInput, ColdOpenLabOutput> = {
 	id: 'cold-open-lab',

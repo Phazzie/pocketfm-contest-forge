@@ -4,13 +4,13 @@ import type {
 	ContestBrief,
 	EpisodeBlueprint,
 	ForgeRequest
-} from '$lib/core/contracts/contestForgeContract';
+} from '#lib/core/contracts/contestForgeContract.js';
 import {
 	storyStateSchema,
 	type StoryDebt,
 	type WriterDecision,
 	type StoryState
-} from '$lib/core/story-state/storyStateContract';
+} from '#lib/core/story-state/storyStateContract.js';
 
 export type StoryStateGenerationMode = 'fixture-demo' | 'live-ai';
 

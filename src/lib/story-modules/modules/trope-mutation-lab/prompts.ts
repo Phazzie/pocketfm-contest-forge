@@ -4,7 +4,7 @@ import type { TropeMutationLabInput } from './contract';
 import type {
 	SerializableProviderInput,
 	StoryModuleProviderMessage
-} from '$lib/core/ports/storyModuleProviderPort';
+} from '#lib/core/ports/storyModuleProviderPort.js';
 
 export const TROPE_MUTATION_LAB_PROMPT_VERSION = 'trope-mutation-lab.v4';
 

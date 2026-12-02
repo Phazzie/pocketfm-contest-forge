@@ -1,6 +1,6 @@
 // Created: 2026-05-29 16:14
 
-import type { ForgeRequest, MechanismId } from '$lib/core/contracts/contestForgeContract';
+import type { ForgeRequest, MechanismId } from '#lib/core/contracts/contestForgeContract.js';
 
 export function mechanismsMatch(
 	currentMechanisms: MechanismId[],

@@ -5,7 +5,7 @@
 		StoryStudioArtifact,
 		StoryStudioResponse,
 		StoryStudioRun
-	} from '$lib/core/contracts/storyStudioContract';
+	} from '#lib/core/contracts/storyStudioContract.js';
 	import ColdOpenBoard from './ColdOpenBoard.svelte';
 	import DebtLedger from './DebtLedger.svelte';
 	import CliffhangerBoard from './CliffhangerBoard.svelte';

@@ -1,19 +1,19 @@
 // Created: 2026-05-26 01:22
 
-import type { ContestResearchPort } from '$lib/core/ports/contestResearchPort';
-import type { StoryIntelligencePort } from '$lib/core/ports/storyIntelligencePort';
+import type { ContestResearchPort } from '#lib/core/ports/contestResearchPort.js';
+import type { StoryIntelligencePort } from '#lib/core/ports/storyIntelligencePort.js';
 import type {
 	ForgePlan,
 	ForgeRequest,
 	UseCaseResponse
-} from '$lib/core/contracts/contestForgeContract';
-import { validateForgeRequest } from '$lib/core/contracts/contestForgeContract';
-import { createStoryStateFromForgeRequest } from '$lib/core/story-state/storyStateValidation';
-import { ModuleRunner } from '$lib/application/moduleRunner';
-import { toStoryModulePlanResult } from '$lib/application/storyModulePlanResult';
-import { buildModuleInput } from '$lib/application/storyModuleInputs';
-import type { StoryModuleRegistry } from '$lib/story-modules/registry';
-import type { ModuleExecutionMode } from '$lib/story-modules/types';
+} from '#lib/core/contracts/contestForgeContract.js';
+import { validateForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
+import { createStoryStateFromForgeRequest } from '#lib/core/story-state/storyStateValidation.js';
+import { ModuleRunner } from '#lib/application/moduleRunner.js';
+import { toStoryModulePlanResult } from '#lib/application/storyModulePlanResult.js';
+import { buildModuleInput } from '#lib/application/storyModuleInputs.js';
+import type { StoryModuleRegistry } from '#lib/story-modules/registry.js';
+import type { ModuleExecutionMode } from '#lib/story-modules/types.js';
 
 export class ForgeContestStory {
 	constructor(

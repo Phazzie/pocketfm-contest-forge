@@ -1,8 +1,8 @@
 <!-- Created: 2026-05-29 15:42 -->
 
 <script lang="ts">
-	import type { StoryStudioArtifact } from '$lib/core/contracts/storyStudioContract';
-	import { bingeDebtLedgerOutputSchema } from '$lib/story-modules/modules/binge-debt-ledger/contract';
+	import type { StoryStudioArtifact } from '#lib/core/contracts/storyStudioContract.js';
+	import { bingeDebtLedgerOutputSchema } from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
 
 	interface Props {
 		artifact: StoryStudioArtifact;

@@ -5,7 +5,7 @@ import type {
 	SerializableProviderInput,
 	SerializableProviderValue,
 	StoryModuleProviderMessage
-} from '$lib/core/ports/storyModuleProviderPort';
+} from '#lib/core/ports/storyModuleProviderPort.js';
 
 export const BINGE_DEBT_LEDGER_PROMPT_VERSION = 'binge-debt-ledger.v1';
 

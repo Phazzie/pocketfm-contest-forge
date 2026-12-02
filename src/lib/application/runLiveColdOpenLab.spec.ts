@@ -1,15 +1,15 @@
 // Created: 2026-05-28 05:58
 
 import { describe, expect, it } from 'vitest';
-import { defaultForgeRequest } from '$lib/application/createDefaultForge';
-import { RunLiveColdOpenLab } from '$lib/application/runLiveColdOpenLab';
-import { InMemoryContestResearchRepository } from '$lib/adapters/research/inMemoryContestResearchRepository';
+import { defaultForgeRequest } from '#lib/application/createDefaultForge.js';
+import { RunLiveColdOpenLab } from '#lib/application/runLiveColdOpenLab.js';
+import { InMemoryContestResearchRepository } from '#lib/adapters/research/inMemoryContestResearchRepository.js';
 import type {
 	StoryModuleProvider,
 	StoryModuleProviderRequest,
 	StoryModuleProviderResult
-} from '$lib/core/ports/storyModuleProviderPort';
-import type { ColdOpenLabOutput } from '$lib/story-modules/modules/cold-open-lab/contract';
+} from '#lib/core/ports/storyModuleProviderPort.js';
+import type { ColdOpenLabOutput } from '#lib/story-modules/modules/cold-open-lab/contract.js';
 
 const generatedAt = '2026-05-28T05:58:00.000Z';
 const requestedAt = '2026-05-28T05:58:01.000Z';

@@ -13,7 +13,7 @@ import type {
 	ContestBrief,
 	StoryModulePlanProvenance,
 	StoryModulePlanResult
-} from '$lib/core/contracts/contestForgeContract';
+} from '#lib/core/contracts/contestForgeContract.js';
 
 const generatedAt = '2026-05-29T10:59:00.000Z';
 

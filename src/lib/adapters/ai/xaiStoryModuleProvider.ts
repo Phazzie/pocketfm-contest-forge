@@ -6,7 +6,7 @@ import type {
 	StoryModuleProviderFailure,
 	StoryModuleProviderRequest,
 	StoryModuleProviderResult
-} from '$lib/core/ports/storyModuleProviderPort';
+} from '#lib/core/ports/storyModuleProviderPort.js';
 
 export const XAI_RESPONSES_ENDPOINT = 'https://api.x.ai/v1/responses';
 export const XAI_DEFAULT_MODEL = 'grok-4.20-multi-agent';

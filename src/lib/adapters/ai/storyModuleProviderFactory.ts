@@ -3,7 +3,7 @@
 import type {
 	StoryModuleProvider,
 	StoryModuleProviderResult
-} from '$lib/core/ports/storyModuleProviderPort';
+} from '#lib/core/ports/storyModuleProviderPort.js';
 import {
 	createAnthropicStoryModuleProviderFromEnv,
 	type AnthropicFetch,

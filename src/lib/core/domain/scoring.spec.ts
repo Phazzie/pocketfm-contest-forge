@@ -1,7 +1,7 @@
 // Created: 2026-05-26 01:22
 
 import { describe, expect, it } from 'vitest';
-import { createDefaultForge, defaultForgeRequest } from '$lib/application/createDefaultForge';
+import { createDefaultForge, defaultForgeRequest } from '#lib/application/createDefaultForge.js';
 import { buildRetentionHeatmap } from './scoring';
 
 describe('retention scoring', () => {

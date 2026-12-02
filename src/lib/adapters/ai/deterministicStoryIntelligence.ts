@@ -7,10 +7,10 @@ import type {
 	ForgeRequest,
 	MechanismOutput,
 	RetentionSimulation
-} from '$lib/core/contracts/contestForgeContract';
-import type { StoryIntelligencePort } from '$lib/core/ports/storyIntelligencePort';
-import { findMechanism } from '$lib/core/domain/mechanisms';
-import { scoreContestReadiness } from '$lib/core/domain/scoring';
+} from '#lib/core/contracts/contestForgeContract.js';
+import type { StoryIntelligencePort } from '#lib/core/ports/storyIntelligencePort.js';
+import { findMechanism } from '#lib/core/domain/mechanisms.js';
+import { scoreContestReadiness } from '#lib/core/domain/scoring.js';
 
 const genreObject: Record<string, string> = {
 	'medieval-fantasy': 'a crown that devours the name of every ruler who lies',

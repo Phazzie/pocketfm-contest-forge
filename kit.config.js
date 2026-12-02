@@ -9,10 +9,7 @@ const config = {
 	adapter: adapter({
 		runtime: 'nodejs22.x',
 		maxDuration: 300
-	}),
-	alias: {
-		$lib: 'src/lib'
-	}
+	})
 };
 
 export default config;

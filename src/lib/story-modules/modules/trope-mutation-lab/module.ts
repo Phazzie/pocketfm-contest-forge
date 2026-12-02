@@ -8,8 +8,8 @@ import {
 } from './contract';
 import { tropeMutationLabFixtureOutput } from './fixtures';
 import { TROPE_MUTATION_LAB_PROMPT_VERSION } from './prompts';
-import type { StoryModule } from '$lib/story-modules/types';
-import { createFixtureProvenance, moduleCompletedEvent } from '$lib/story-modules/types';
+import type { StoryModule } from '#lib/story-modules/types.js';
+import { createFixtureProvenance, moduleCompletedEvent } from '#lib/story-modules/types.js';
 
 export const tropeMutationLabModule: StoryModule<TropeMutationLabInput, TropeMutationLabOutput> = {
 	id: 'trope-mutation-lab',

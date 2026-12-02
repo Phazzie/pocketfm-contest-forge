@@ -1,15 +1,15 @@
 <script lang="ts">
-	import LiveRunPanel from '$lib/components/story-studio/LiveRunPanel.svelte';
-	import SeedPanel from '$lib/components/story-studio/SeedPanel.svelte';
-	import { defaultForgeRequest } from '$lib/application/defaultForgeRequest';
-	import { requestsMatch } from '$lib/application/forgeRequestEquality';
+	import LiveRunPanel from '#lib/components/story-studio/LiveRunPanel.svelte';
+	import SeedPanel from '#lib/components/story-studio/SeedPanel.svelte';
+	import { defaultForgeRequest } from '#lib/application/defaultForgeRequest.js';
+	import { requestsMatch } from '#lib/application/forgeRequestEquality.js';
 	import type {
 		ContestGenre,
 		ForgeRequest,
 		MechanismId,
 		RiskTolerance
-	} from '$lib/core/contracts/contestForgeContract';
-	import type { StoryStudioResponse } from '$lib/core/contracts/storyStudioContract';
+	} from '#lib/core/contracts/contestForgeContract.js';
+	import type { StoryStudioResponse } from '#lib/core/contracts/storyStudioContract.js';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form?: ActionData } = $props();

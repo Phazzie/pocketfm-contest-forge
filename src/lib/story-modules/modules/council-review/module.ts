@@ -8,8 +8,8 @@ import {
 } from './contract';
 import { councilReviewFixtureOutput } from './fixtures';
 import { COUNCIL_REVIEW_PROMPT_VERSION } from './prompts';
-import type { StoryModule } from '$lib/story-modules/types';
-import { createFixtureProvenance, moduleCompletedEvent } from '$lib/story-modules/types';
+import type { StoryModule } from '#lib/story-modules/types.js';
+import { createFixtureProvenance, moduleCompletedEvent } from '#lib/story-modules/types.js';
 
 export const councilReviewModule: StoryModule<CouncilReviewInput, CouncilReviewOutput> = {
 	id: 'council-review',

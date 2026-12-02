@@ -1,19 +1,22 @@
 // Created: 2026-05-28 05:44
 
-import { LiveModuleExecutor } from '$lib/application/liveModuleExecutor';
-import { toStoryModulePlanResult } from '$lib/application/storyModulePlanResult';
-import type { LiveModuleExecutorConfig } from '$lib/application/liveModuleExecutor';
-import type { ContestResearchPort } from '$lib/core/ports/contestResearchPort';
-import type { StoryModuleProvider } from '$lib/core/ports/storyModuleProviderPort';
-import type { ForgeRequest, LiveColdOpenResponse } from '$lib/core/contracts/contestForgeContract';
-import { validateForgeRequest } from '$lib/core/contracts/contestForgeContract';
-import { createStoryStateFromForgeRequest } from '$lib/core/story-state/storyStateValidation';
-import { buildColdOpenLabInput } from '$lib/application/storyModuleInputs';
-import { coldOpenLabModule } from '$lib/story-modules/modules/cold-open-lab/module';
+import { LiveModuleExecutor } from '#lib/application/liveModuleExecutor.js';
+import { toStoryModulePlanResult } from '#lib/application/storyModulePlanResult.js';
+import type { LiveModuleExecutorConfig } from '#lib/application/liveModuleExecutor.js';
+import type { ContestResearchPort } from '#lib/core/ports/contestResearchPort.js';
+import type { StoryModuleProvider } from '#lib/core/ports/storyModuleProviderPort.js';
+import type {
+	ForgeRequest,
+	LiveColdOpenResponse
+} from '#lib/core/contracts/contestForgeContract.js';
+import { validateForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
+import { createStoryStateFromForgeRequest } from '#lib/core/story-state/storyStateValidation.js';
+import { buildColdOpenLabInput } from '#lib/application/storyModuleInputs.js';
+import { coldOpenLabModule } from '#lib/story-modules/modules/cold-open-lab/module.js';
 import {
 	buildColdOpenLabProviderInput,
 	buildColdOpenLabProviderMessages
-} from '$lib/story-modules/modules/cold-open-lab/prompts';
+} from '#lib/story-modules/modules/cold-open-lab/prompts.js';
 
 export interface RunLiveColdOpenLabConfig {
 	now?: () => Date;

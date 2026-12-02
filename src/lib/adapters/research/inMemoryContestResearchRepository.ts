@@ -1,8 +1,8 @@
 // Created: 2026-05-26 01:22
 
-import type { ContestBrief, ContestGenre } from '$lib/core/contracts/contestForgeContract';
-import type { ContestResearchPort } from '$lib/core/ports/contestResearchPort';
-import { contestBriefs } from '$lib/core/domain/contestResearch';
+import type { ContestBrief, ContestGenre } from '#lib/core/contracts/contestForgeContract.js';
+import type { ContestResearchPort } from '#lib/core/ports/contestResearchPort.js';
+import { contestBriefs } from '#lib/core/domain/contestResearch.js';
 
 export class InMemoryContestResearchRepository implements ContestResearchPort {
 	private readonly briefs: ContestBrief[];
