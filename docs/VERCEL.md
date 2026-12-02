@@ -27,9 +27,9 @@ Current fixture-demo mode requires no secrets. Live AI work must keep secrets se
 
 Live provider variables:
 
-- `STORY_AI_PROVIDER=xai` by default. `anthropic` selects the Anthropic adapter. Any other value fails closed.
+- `STORY_AI_PROVIDER=xai` by default. `XAI` is accepted. `anthropic` selects the Anthropic adapter. Any other value fails closed.
 - `XAI_API_KEY` when the provider is xAI
-- `STORY_AI_MODEL=grok-4.20-multi-agent` for xAI, unless overridden for a deliberate test
+- `STORY_AI_MODEL=grok-4.7` for xAI. Leave it empty to use that default. Do not put `xai` in this variable.
 - `STORY_AI_REASONING_EFFORT=medium` for xAI
 - `ANTHROPIC_API_KEY` when the provider is Anthropic
 - `STORY_AI_MODEL` is required for Anthropic. The adapter does not invent a model id.

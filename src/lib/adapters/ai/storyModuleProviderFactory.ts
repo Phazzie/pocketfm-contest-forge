@@ -9,6 +9,7 @@ import {
 	type AnthropicFetch,
 	type AnthropicStoryModuleProviderConfig
 } from './anthropicStoryModuleProvider';
+import { normalizeStoryAiToken } from './storyAiEnv';
 import {
 	createXaiStoryModuleProviderFromEnv,
 	type XaiFetch,
@@ -25,7 +26,7 @@ export function createStoryModuleProviderFromEnv(
 	env: Record<string, string | undefined>,
 	overrides: StoryModuleProviderFactoryOverrides = {}
 ): StoryModuleProvider {
-	const provider = normalizeProvider(env['STORY_AI_PROVIDER']);
+	const provider = normalizeStoryAiToken(env['STORY_AI_PROVIDER']) ?? 'xai';
 
 	if (provider === 'anthropic') {
 		return createAnthropicStoryModuleProviderFromEnv(env, anthropicOverrides(overrides));
@@ -60,11 +61,6 @@ export class UnavailableStoryModuleProvider implements StoryModuleProvider {
 			generatedAt: clock().toISOString()
 		});
 	}
-}
-
-function normalizeProvider(value: string | undefined): string {
-	const normalized = value?.trim();
-	return normalized && normalized.length > 0 ? normalized : 'xai';
 }
 
 function anthropicOverrides(

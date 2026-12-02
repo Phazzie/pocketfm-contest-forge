@@ -7,9 +7,10 @@ import type {
 	StoryModuleProviderRequest,
 	StoryModuleProviderResult
 } from '#lib/core/ports/storyModuleProviderPort.js';
+import { isStoryAiProviderName, normalizeStoryAiToken } from './storyAiEnv.js';
 
 export const XAI_RESPONSES_ENDPOINT = 'https://api.x.ai/v1/responses';
-export const XAI_DEFAULT_MODEL = 'grok-4.20-multi-agent';
+export const XAI_DEFAULT_MODEL = 'grok-4.7';
 export const XAI_DEFAULT_REASONING_EFFORT = 'medium';
 export const XAI_DEFAULT_TIMEOUT_MS = 120_000;
 
@@ -237,14 +238,21 @@ export function resolveXaiStoryModuleProviderEnv(
 	'apiKey' | 'model' | 'reasoningEffort' | 'configurationIssues'
 > {
 	const configurationIssues: string[] = [];
-	const provider = normalizeOptionalString(env['STORY_AI_PROVIDER']);
-	const model = normalizeOptionalString(env['STORY_AI_MODEL']) ?? XAI_DEFAULT_MODEL;
+	const provider = normalizeStoryAiToken(env['STORY_AI_PROVIDER']);
+	const configuredModel = normalizeStoryAiToken(env['STORY_AI_MODEL']);
+	const model = configuredModel ?? XAI_DEFAULT_MODEL;
 	const reasoningEffortValue =
 		normalizeOptionalString(env['STORY_AI_REASONING_EFFORT']) ?? XAI_DEFAULT_REASONING_EFFORT;
 	const reasoningEffort = xaiReasoningEffortSchema.safeParse(reasoningEffortValue);
 
 	if (provider && provider !== 'xai') {
 		configurationIssues.push(`STORY_AI_PROVIDER must be "xai" when using the xAI adapter.`);
+	}
+
+	if (configuredModel && isStoryAiProviderName(configuredModel)) {
+		configurationIssues.push(
+			`STORY_AI_MODEL must be a model id such as ${XAI_DEFAULT_MODEL}. "${configuredModel}" is a provider name and belongs in STORY_AI_PROVIDER.`
+		);
 	}
 
 	if (!reasoningEffort.success) {
