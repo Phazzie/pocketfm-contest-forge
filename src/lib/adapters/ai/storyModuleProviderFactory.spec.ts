@@ -18,9 +18,9 @@ describe('story module provider factory', () => {
 		expect(provider).toBeInstanceOf(XaiStoryModuleProvider);
 	});
 
-	it('selects the xAI adapter when STORY_AI_PROVIDER is xai', () => {
+	it('selects the xAI adapter when STORY_AI_PROVIDER is XAI', () => {
 		const provider = createStoryModuleProviderFromEnv({
-			STORY_AI_PROVIDER: 'xai',
+			STORY_AI_PROVIDER: 'XAI',
 			XAI_API_KEY: 'test-key'
 		});
 

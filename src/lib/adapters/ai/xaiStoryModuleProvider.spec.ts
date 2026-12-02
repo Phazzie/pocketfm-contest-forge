@@ -16,7 +16,7 @@ const requestedAt = '2026-05-28T05:01:00.000Z';
 const generatedAt = '2026-05-28T05:01:01.000Z';
 
 describe('xAI story module provider', () => {
-	it('resolves default env configuration for the Grok multi-agent Responses API', () => {
+	it('resolves the default env configuration to Grok 4.7', () => {
 		const config = resolveXaiStoryModuleProviderEnv({
 			XAI_API_KEY: 'test-key'
 		});
@@ -49,6 +49,35 @@ describe('xAI story module provider', () => {
 			expect(result.code).toBe('PROVIDER_UNAVAILABLE');
 			expect(result.message).toContain('STORY_AI_PROVIDER');
 			expect(result.message).toContain('STORY_AI_REASONING_EFFORT');
+		}
+	});
+
+	it('fails closed when the model field contains a provider name and does not call fetch', async () => {
+		let calls = 0;
+		const provider = createXaiStoryModuleProviderFromEnv(
+			{
+				XAI_API_KEY: 'test-key',
+				STORY_AI_PROVIDER: 'XAI',
+				STORY_AI_MODEL: 'XAI'
+			},
+			{
+				fetch: async () => {
+					calls += 1;
+					return jsonResponse({ output_text: '{}' });
+				},
+				now: fixedNow
+			}
+		);
+
+		const result = await provider.generateModuleJson(providerRequest);
+
+		expect(calls).toBe(0);
+		expect(result.success).toBe(false);
+		if (!result.success) {
+			expect(result.code).toBe('PROVIDER_UNAVAILABLE');
+			expect(result.message).toContain('STORY_AI_MODEL');
+			expect(result.message).toContain('grok-4.7');
+			expect(result.model).toBe('xai');
 		}
 	});
 

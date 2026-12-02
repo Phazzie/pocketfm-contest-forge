@@ -40,6 +40,34 @@ describe('Anthropic story module provider', () => {
 		}
 	});
 
+	it('fails closed when STORY_AI_MODEL is a provider name and does not call fetch', async () => {
+		let calls = 0;
+		const provider = createAnthropicStoryModuleProviderFromEnv(
+			{
+				ANTHROPIC_API_KEY: 'test-key',
+				STORY_AI_PROVIDER: 'Anthropic',
+				STORY_AI_MODEL: 'anthropic'
+			},
+			{
+				fetch: async () => {
+					calls += 1;
+					return jsonResponse(messageResponse('{"variants":[]}'));
+				},
+				now: fixedNow
+			}
+		);
+
+		const result = await provider.generateModuleJson(providerRequest);
+
+		expect(calls).toBe(0);
+		expect(result.success).toBe(false);
+		if (!result.success) {
+			expect(result.code).toBe('PROVIDER_UNAVAILABLE');
+			expect(result.message).toContain('claude-sonnet-5-5');
+			expect(result.model).toBe('anthropic');
+		}
+	});
+
 	it('fails closed when STORY_AI_MODEL is missing and does not call fetch', async () => {
 		let calls = 0;
 		const provider = createAnthropicStoryModuleProviderFromEnv(

@@ -153,21 +153,24 @@ schemas.
 The default adapter configuration is:
 
 - endpoint: `https://api.x.ai/v1/responses`;
-- model: `grok-4.20-multi-agent`;
+- model: `grok-4.7`;
 - reasoning effort: `medium`;
-- timeout: 120 seconds.
+- timeout: 120 seconds, with the route capping each live call at 55 seconds.
 
-Official xAI documentation verified on 2026-05-28 says `grok-4.20-multi-agent` is supported by the
-Responses API and that REST `reasoning.effort` accepts `low`, `medium`, `high`, or `xhigh`.
-`low`/`medium` use the lower-cost 4-agent setup; `high`/`xhigh` use the higher-cost 16-agent setup.
-The adapter intentionally does not enable xAI built-in tools for the MVP path because tool calls add
-cost and are unnecessary for module JSON generation.
+xAI's model docs checked on 2026-12-02 name `grok-4.7` as the Responses API model id. An empty
+`STORY_AI_MODEL` uses that id. `grok-4.20-multi-agent` still runs when `STORY_AI_MODEL` is set to
+it. `STORY_AI_PROVIDER` is matched without case sensitivity, and model ids are lowercased.
+A provider name in `STORY_AI_MODEL`, such as `xai` or `XAI`, fails closed and does not call the API.
+
+`reasoning.effort` still accepts `low`, `medium`, `high`, or `xhigh`. The adapter keeps `medium`
+unless `STORY_AI_REASONING_EFFORT` overrides it, because Grok 4.7 reasoning at `high` or `xhigh`
+can outlast the 55-second route budget. The adapter does not enable xAI built-in tools.
 
 Required server-side environment:
 
 - `XAI_API_KEY`
 - `STORY_AI_PROVIDER=xai` when the provider variable is set
-- `STORY_AI_MODEL=grok-4.20-multi-agent` unless overridden for a deliberate test
+- `STORY_AI_MODEL=grok-4.7` unless overridden for a deliberate test
 - `STORY_AI_REASONING_EFFORT=medium` unless deliberately testing costlier reasoning
 
 Required provider account state:
