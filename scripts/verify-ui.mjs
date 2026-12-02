@@ -1,44 +1,137 @@
 // Created: 2026-05-27 14:08
 
 import { spawn } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 
-const host = '127.0.0.1';
-const port = await findOpenPort(Number(process.env.VERIFY_UI_PORT ?? 5173));
-const timeoutMs = positiveIntegerFromEnv(process.env.VERIFY_UI_TIMEOUT_MS, 180_000);
-const probeTimeoutMs = positiveIntegerFromEnv(process.env.VERIFY_UI_PROBE_TIMEOUT_MS, 2_000);
-const browserTimeoutMs = positiveIntegerFromEnv(process.env.VERIFY_UI_BROWSER_TIMEOUT_MS, 240_000);
-const url = `http://${host}:${port}/`;
-const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
-const serverScript = process.env.VERIFY_UI_SERVER_SCRIPT ?? 'dev';
-const devServer = spawn(npmCommand, serverArgs(serverScript, host, port), {
-	stdio: ['ignore', 'pipe', 'pipe'],
-	env: process.env,
-	detached: process.platform !== 'win32'
-});
+const PREVIEW_SERVER_SCRIPT = 'preview';
+const PROCESS_GROUP_STOP_TIMEOUT_MS = 10_000;
 
-devServer.stdout.on('data', (chunk) => process.stdout.write(chunk));
-devServer.stderr.on('data', (chunk) => process.stderr.write(chunk));
-
-try {
-	await waitForHttp(url, timeoutMs, devServer);
-	await run(npmCommand, ['run', 'test:browser'], {
-		env: { ...process.env, BROWSER_SMOKE_URL: url },
-		timeoutMs: browserTimeoutMs
-	});
-	console.log(`UI verification passed at ${url}`);
-} finally {
-	terminate(devServer);
+if (isMainModule()) {
+	try {
+		await runUiSmoke();
+	} catch (error) {
+		console.error(error instanceof Error ? error.message : error);
+		process.exit(1);
+	}
 }
 
-function findOpenPort(startPort) {
+export async function runUiSmoke() {
+	const host = '127.0.0.1';
+	const port = await findOpenPort(host, Number(process.env.VERIFY_UI_PORT ?? 5173));
+	const timeoutMs = positiveIntegerFromEnv(process.env.VERIFY_UI_TIMEOUT_MS, 180_000);
+	const probeTimeoutMs = positiveIntegerFromEnv(process.env.VERIFY_UI_PROBE_TIMEOUT_MS, 2_000);
+	const browserTimeoutMs = positiveIntegerFromEnv(
+		process.env.VERIFY_UI_BROWSER_TIMEOUT_MS,
+		240_000
+	);
+	const url = `http://${host}:${port}/`;
+	const npmCommand = process.platform === 'win32' ? 'npm.cmd' : 'npm';
+	const serverScript = process.env.VERIFY_UI_SERVER_SCRIPT ?? 'dev';
+
+	assertPreviewBuildReady(serverScript);
+
+	const devServer = spawn(npmCommand, serverArgs(serverScript, host, port), {
+		stdio: ['ignore', 'pipe', 'pipe'],
+		env: process.env,
+		detached: process.platform !== 'win32'
+	});
+
+	devServer.stdout.on('data', (chunk) => process.stdout.write(chunk));
+	devServer.stderr.on('data', (chunk) => process.stderr.write(chunk));
+
+	try {
+		await waitForHttp(url, timeoutMs, probeTimeoutMs, devServer);
+		await run(npmCommand, ['run', 'test:browser'], {
+			env: { ...process.env, BROWSER_SMOKE_URL: url },
+			timeoutMs: browserTimeoutMs
+		});
+	} finally {
+		terminateProcessGroup(devServer);
+		await assertProcessGroupStopped(devServer);
+	}
+
+	console.log(`UI verification passed at ${url}`);
+}
+
+export function previewServerManifestPath(root = process.cwd()) {
+	return path.join(root, '.svelte-kit', 'output', 'server', 'manifest.js');
+}
+
+export function assertPreviewBuildReady(serverScript, options = {}) {
+	if (serverScript !== PREVIEW_SERVER_SCRIPT) return;
+
+	const root = options.root ?? process.cwd();
+	const exists = options.exists ?? existsSync;
+	const manifestPath = previewServerManifestPath(root);
+
+	if (!exists(manifestPath)) {
+		throw new Error(
+			`Preview UI smoke needs the production server build at ${manifestPath}. Run \`npm run verify\` or \`npm run build\` before \`VERIFY_UI_SERVER_SCRIPT=preview npm run verify:ui\`.`
+		);
+	}
+}
+
+export function terminateProcessGroup(child) {
+	if (!child.pid) return;
+
+	if (process.platform === 'win32') {
+		child.kill('SIGTERM');
+		return;
+	}
+
+	try {
+		process.kill(-child.pid, 'SIGTERM');
+	} catch (error) {
+		if (error?.code !== 'ESRCH') throw error;
+	}
+}
+
+export function processGroupAlive(pid) {
+	if (process.platform === 'win32') return false;
+
+	try {
+		process.kill(-pid, 0);
+		return true;
+	} catch (error) {
+		if (error?.code === 'ESRCH') return false;
+		if (error?.code === 'EPERM') return true;
+		throw error;
+	}
+}
+
+export async function assertProcessGroupStopped(child, options = {}) {
+	if (!child?.pid || process.platform === 'win32') return;
+
+	const timeoutMs = options.timeoutMs ?? PROCESS_GROUP_STOP_TIMEOUT_MS;
+	const sleep = options.sleep ?? ((ms) => new Promise((resolve) => setTimeout(resolve, ms)));
+	const deadline = Date.now() + timeoutMs;
+
+	while (processGroupAlive(child.pid)) {
+		if (Date.now() >= deadline) {
+			try {
+				process.kill(-child.pid, 'SIGKILL');
+			} catch (error) {
+				if (error?.code !== 'ESRCH') throw error;
+			}
+
+			throw new Error(`UI smoke left server process group ${child.pid} running after cleanup.`);
+		}
+
+		await sleep(50);
+	}
+}
+
+function findOpenPort(host, startPort) {
 	return new Promise((resolve, reject) => {
 		const server = createServer();
 
 		server.once('error', (error) => {
 			if (error.code === 'EADDRINUSE') {
-				resolve(findOpenPort(startPort + 1));
+				resolve(findOpenPort(host, startPort + 1));
 				return;
 			}
 
@@ -53,7 +146,7 @@ function findOpenPort(startPort) {
 	});
 }
 
-async function waitForHttp(targetUrl, timeoutMs, devServerProcess) {
+async function waitForHttp(targetUrl, timeoutMs, probeTimeoutMs, devServerProcess) {
 	const startedAt = Date.now();
 	let lastError;
 
@@ -108,7 +201,7 @@ function run(command, args, options = {}) {
 			options.timeoutMs === undefined
 				? undefined
 				: setTimeout(() => {
-						terminate(child);
+						terminateProcessGroup(child);
 						settle(
 							reject,
 							new Error(`${command} ${args.join(' ')} timed out after ${options.timeoutMs}ms`)
@@ -143,17 +236,15 @@ function serverArgs(scriptName, host, port) {
 	return ['run', scriptName, '--', '--host', host, '--port', String(port), '--strictPort'];
 }
 
-function terminate(child) {
-	if (!child.pid) return;
+export function isMainModule(meta = import.meta, argv = globalThis.process?.argv) {
+	if (meta?.main === true) return true;
 
-	if (process.platform === 'win32') {
-		child.kill('SIGTERM');
-		return;
-	}
+	const entrypoint = argv?.[1];
+	if (typeof entrypoint !== 'string' || typeof meta?.url !== 'string') return false;
 
 	try {
-		process.kill(-child.pid, 'SIGTERM');
-	} catch (error) {
-		if (error?.code !== 'ESRCH') throw error;
+		return fileURLToPath(meta.url) === path.resolve(entrypoint);
+	} catch {
+		return false;
 	}
 }
