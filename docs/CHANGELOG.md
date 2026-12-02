@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Pinned the `tar` override to 8.0.5 so `npm audit --audit-level=moderate` stays green after new node-tar advisories.
 - Changed the default xAI model to `grok-4.7`. Provider names are matched without case sensitivity. A provider name in `STORY_AI_MODEL`, such as `XAI`, fails closed instead of being sent as a model id.
 - UI smoke cleanup now treats a zombie-only server process group as stopped. A terminated grandchild can remain in the group when PID 1 does not reap orphans, and a signal probe still succeeds for that zombie.
 - Preview UI smoke now refuses to start `vite preview` without the production server manifest from `npm run build`, and fails if the preview server process group is still running after cleanup. CI still runs `npm run verify` before `npm run verify:ui`.
