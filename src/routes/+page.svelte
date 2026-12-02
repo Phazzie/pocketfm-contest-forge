@@ -10,6 +10,7 @@
 		RiskTolerance
 	} from '#lib/core/contracts/contestForgeContract.js';
 	import type { StoryStudioResponse } from '#lib/core/contracts/storyStudioContract.js';
+	import { defaultLiveModelId } from '#lib/core/domain/liveModelCatalog.js';
 	import type { ActionData, PageData } from './$types';
 
 	let { data, form }: { data: PageData; form?: ActionData } = $props();
@@ -25,6 +26,7 @@
 	let minutesPerEpisode = $state(defaultRequest.seed.minutesPerEpisode);
 	let riskLevel = $state<number>(defaultRequest.riskTolerance);
 	let selectedMechanisms = $state<MechanismId[]>([...defaultRequest.selectedMechanisms]);
+	let selectedModel = $state(defaultLiveModelId);
 	let liveAccessCode = $state('');
 	let isLiveSubmitting = $state(false);
 
@@ -97,6 +99,8 @@
 			bind:minutesPerEpisode
 			bind:riskLevel
 			bind:selectedMechanisms
+			liveModels={data.liveModels}
+			bind:selectedModel
 			bind:liveAccessCode
 			{isLiveSubmitting}
 			onSubmit={markLiveSubmit}
