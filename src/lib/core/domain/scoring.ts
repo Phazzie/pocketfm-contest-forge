@@ -6,7 +6,7 @@ import type {
 	MechanismOutput,
 	RetentionHeatPoint,
 	RetentionSimulation
-} from '$lib/core/contracts/contestForgeContract';
+} from '#lib/core/contracts/contestForgeContract.js';
 
 function clamp(value: number): number {
 	return Math.max(0, Math.min(100, Math.round(value)));

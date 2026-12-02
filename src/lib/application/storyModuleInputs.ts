@@ -4,33 +4,33 @@ import type {
 	ContestBrief,
 	EpisodeBlueprint,
 	ForgeRequest
-} from '$lib/core/contracts/contestForgeContract';
-import type { StoryStudioArtifact } from '$lib/core/contracts/storyStudioContract';
-import type { StoryState, StoryDebt } from '$lib/core/story-state/storyStateContract';
+} from '#lib/core/contracts/contestForgeContract.js';
+import type { StoryStudioArtifact } from '#lib/core/contracts/storyStudioContract.js';
+import type { StoryState, StoryDebt } from '#lib/core/story-state/storyStateContract.js';
 import type {
 	BingeDebtLedgerInput,
 	BingeDebtLedgerOutput,
 	LedgerDebt
-} from '$lib/story-modules/modules/binge-debt-ledger/contract';
-import { bingeDebtLedgerOutputSchema } from '$lib/story-modules/modules/binge-debt-ledger/contract';
+} from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
+import { bingeDebtLedgerOutputSchema } from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
 import type {
 	CliffhangerFuturesInput,
 	CliffhangerFuturesOutput
-} from '$lib/story-modules/modules/cliffhanger-futures/contract';
-import { cliffhangerFuturesOutputSchema } from '$lib/story-modules/modules/cliffhanger-futures/contract';
+} from '#lib/story-modules/modules/cliffhanger-futures/contract.js';
+import { cliffhangerFuturesOutputSchema } from '#lib/story-modules/modules/cliffhanger-futures/contract.js';
 import type {
 	ColdOpenLabInput,
 	ColdOpenLabOutput
-} from '$lib/story-modules/modules/cold-open-lab/contract';
-import { coldOpenLabOutputSchema } from '$lib/story-modules/modules/cold-open-lab/contract';
+} from '#lib/story-modules/modules/cold-open-lab/contract.js';
+import { coldOpenLabOutputSchema } from '#lib/story-modules/modules/cold-open-lab/contract.js';
 import type {
 	CouncilAcceptedArtifact,
 	CouncilArtifactIssue,
 	CouncilRejectedArtifact,
 	CouncilReviewInput
-} from '$lib/story-modules/modules/council-review/contract';
-import type { TropeMutationLabInput } from '$lib/story-modules/modules/trope-mutation-lab/contract';
-import { tropeMutationLabOutputSchema } from '$lib/story-modules/modules/trope-mutation-lab/contract';
+} from '#lib/story-modules/modules/council-review/contract.js';
+import type { TropeMutationLabInput } from '#lib/story-modules/modules/trope-mutation-lab/contract.js';
+import { tropeMutationLabOutputSchema } from '#lib/story-modules/modules/trope-mutation-lab/contract.js';
 
 export function buildColdOpenLabInput(
 	request: ForgeRequest,

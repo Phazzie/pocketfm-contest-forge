@@ -1,11 +1,11 @@
 // Created: 2026-05-26 13:46
 
 import type { ColdOpenLabInput } from './contract';
-import { GENERIC_WRITING_ADVICE_PHRASES } from '$lib/core/domain/proseQuality';
+import { GENERIC_WRITING_ADVICE_PHRASES } from '#lib/core/domain/proseQuality.js';
 import type {
 	SerializableProviderInput,
 	StoryModuleProviderMessage
-} from '$lib/core/ports/storyModuleProviderPort';
+} from '#lib/core/ports/storyModuleProviderPort.js';
 
 export const COLD_OPEN_LAB_PROMPT_VERSION = 'cold-open-lab.v2';
 

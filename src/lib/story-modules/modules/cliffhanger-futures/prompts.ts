@@ -5,7 +5,7 @@ import type {
 	SerializableProviderInput,
 	SerializableProviderValue,
 	StoryModuleProviderMessage
-} from '$lib/core/ports/storyModuleProviderPort';
+} from '#lib/core/ports/storyModuleProviderPort.js';
 
 export const CLIFFHANGER_FUTURES_PROMPT_VERSION = 'cliffhanger-futures.v2';
 

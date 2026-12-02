@@ -1,6 +1,6 @@
 // Created: 2026-05-28 05:47
 
-import type { LiveColdOpenResponse } from '$lib/core/contracts/contestForgeContract';
+import type { LiveColdOpenResponse } from '#lib/core/contracts/contestForgeContract.js';
 
 export interface LiveAiAccessConfig {
 	configuredAccessCode?: string | undefined;

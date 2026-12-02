@@ -6,55 +6,55 @@ import type {
 	StoryModuleProvider,
 	StoryModuleProviderRequest,
 	StoryModuleProviderResult
-} from '$lib/core/ports/storyModuleProviderPort';
-import type { BingeDebtLedgerOutput } from '$lib/story-modules/modules/binge-debt-ledger/contract';
-import { bingeDebtLedgerFixtureInput } from '$lib/story-modules/modules/binge-debt-ledger/fixtures';
-import { bingeDebtLedgerModule } from '$lib/story-modules/modules/binge-debt-ledger/module';
+} from '#lib/core/ports/storyModuleProviderPort.js';
+import type { BingeDebtLedgerOutput } from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
+import { bingeDebtLedgerFixtureInput } from '#lib/story-modules/modules/binge-debt-ledger/fixtures.js';
+import { bingeDebtLedgerModule } from '#lib/story-modules/modules/binge-debt-ledger/module.js';
 import {
 	buildBingeDebtLedgerProviderInput,
 	buildBingeDebtLedgerProviderMessages
-} from '$lib/story-modules/modules/binge-debt-ledger/prompts';
-import type { CliffhangerFuturesOutput } from '$lib/story-modules/modules/cliffhanger-futures/contract';
+} from '#lib/story-modules/modules/binge-debt-ledger/prompts.js';
+import type { CliffhangerFuturesOutput } from '#lib/story-modules/modules/cliffhanger-futures/contract.js';
 import {
 	cliffhangerFuturesFixtureInput,
 	cliffhangerFuturesFixtureOutput
-} from '$lib/story-modules/modules/cliffhanger-futures/fixtures';
-import type { ColdOpenLabOutput } from '$lib/story-modules/modules/cold-open-lab/contract';
-import { coldOpenLabFixtureInput } from '$lib/story-modules/modules/cold-open-lab/fixtures';
-import { coldOpenLabModule } from '$lib/story-modules/modules/cold-open-lab/module';
+} from '#lib/story-modules/modules/cliffhanger-futures/fixtures.js';
+import type { ColdOpenLabOutput } from '#lib/story-modules/modules/cold-open-lab/contract.js';
+import { coldOpenLabFixtureInput } from '#lib/story-modules/modules/cold-open-lab/fixtures.js';
+import { coldOpenLabModule } from '#lib/story-modules/modules/cold-open-lab/module.js';
 import {
 	buildColdOpenLabProviderInput,
 	buildColdOpenLabProviderMessages
-} from '$lib/story-modules/modules/cold-open-lab/prompts';
-import { cliffhangerFuturesModule } from '$lib/story-modules/modules/cliffhanger-futures/module';
+} from '#lib/story-modules/modules/cold-open-lab/prompts.js';
+import { cliffhangerFuturesModule } from '#lib/story-modules/modules/cliffhanger-futures/module.js';
 import {
 	buildCliffhangerFuturesProviderInput,
 	buildCliffhangerFuturesProviderMessages,
 	CLIFFHANGER_FUTURES_PROMPT_VERSION
-} from '$lib/story-modules/modules/cliffhanger-futures/prompts';
-import type { CouncilReviewOutput } from '$lib/story-modules/modules/council-review/contract';
+} from '#lib/story-modules/modules/cliffhanger-futures/prompts.js';
+import type { CouncilReviewOutput } from '#lib/story-modules/modules/council-review/contract.js';
 import {
 	councilReviewFixtureInput,
 	councilReviewFixtureOutput
-} from '$lib/story-modules/modules/council-review/fixtures';
-import { councilReviewModule } from '$lib/story-modules/modules/council-review/module';
+} from '#lib/story-modules/modules/council-review/fixtures.js';
+import { councilReviewModule } from '#lib/story-modules/modules/council-review/module.js';
 import {
 	buildCouncilReviewProviderInput,
 	buildCouncilReviewProviderMessages,
 	COUNCIL_REVIEW_PROMPT_VERSION
-} from '$lib/story-modules/modules/council-review/prompts';
-import type { TropeMutationLabOutput } from '$lib/story-modules/modules/trope-mutation-lab/contract';
+} from '#lib/story-modules/modules/council-review/prompts.js';
+import type { TropeMutationLabOutput } from '#lib/story-modules/modules/trope-mutation-lab/contract.js';
 import {
 	tropeMutationLabFixtureInput,
 	tropeMutationLabFixtureOutput
-} from '$lib/story-modules/modules/trope-mutation-lab/fixtures';
-import { tropeMutationLabModule } from '$lib/story-modules/modules/trope-mutation-lab/module';
+} from '#lib/story-modules/modules/trope-mutation-lab/fixtures.js';
+import { tropeMutationLabModule } from '#lib/story-modules/modules/trope-mutation-lab/module.js';
 import {
 	buildTropeMutationLabProviderInput,
 	buildTropeMutationLabProviderMessages,
 	TROPE_MUTATION_LAB_PROMPT_VERSION
-} from '$lib/story-modules/modules/trope-mutation-lab/prompts';
-import { createModuleFixtureContext } from '$lib/story-modules/testSupport';
+} from '#lib/story-modules/modules/trope-mutation-lab/prompts.js';
+import { createModuleFixtureContext } from '#lib/story-modules/testSupport.js';
 
 const generatedAt = '2026-05-28T04:21:00.000Z';
 

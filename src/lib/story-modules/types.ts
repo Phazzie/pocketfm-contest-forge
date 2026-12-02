@@ -1,8 +1,11 @@
 // Created: 2026-05-26 13:44
 
-import type { ContestBrief } from '$lib/core/contracts/contestForgeContract';
-import type { StoryModuleProviderName } from '$lib/core/ports/storyModuleProviderPort';
-import type { StoryState, StoryStateRequirement } from '$lib/core/story-state/storyStateContract';
+import type { ContestBrief } from '#lib/core/contracts/contestForgeContract.js';
+import type { StoryModuleProviderName } from '#lib/core/ports/storyModuleProviderPort.js';
+import type {
+	StoryState,
+	StoryStateRequirement
+} from '#lib/core/story-state/storyStateContract.js';
 import type { z } from 'zod';
 
 export type StoryModuleId =

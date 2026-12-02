@@ -1,11 +1,14 @@
 // Created: 2026-05-28 04:04
 
-import { evaluateModuleProseQuality, type ProseQualityIssue } from '$lib/core/domain/proseQuality';
+import {
+	evaluateModuleProseQuality,
+	type ProseQualityIssue
+} from '#lib/core/domain/proseQuality.js';
 import {
 	defaultLiveModuleQualityGateRegistry,
 	type LiveModuleQualityGate,
 	type LiveModuleQualityGateRegistry
-} from '$lib/application/liveModuleQualityGates';
+} from '#lib/application/liveModuleQualityGates.js';
 import {
 	storyModuleProviderRequestSchema,
 	storyModuleProviderResultSchema,
@@ -16,8 +19,8 @@ import {
 	type StoryModuleProviderMessage,
 	type StoryModuleProviderName,
 	type StoryModuleProviderSuccess
-} from '$lib/core/ports/storyModuleProviderPort';
-import { validateStoryState } from '$lib/core/story-state/storyStateValidation';
+} from '#lib/core/ports/storyModuleProviderPort.js';
+import { validateStoryState } from '#lib/core/story-state/storyStateValidation.js';
 import type {
 	ModuleIssue,
 	ModuleIssueCode,
@@ -25,8 +28,8 @@ import type {
 	ModuleRunContext,
 	ModuleRunResult,
 	StoryModule
-} from '$lib/story-modules/types';
-import { moduleCompletedEvent } from '$lib/story-modules/types';
+} from '#lib/story-modules/types.js';
+import { moduleCompletedEvent } from '#lib/story-modules/types.js';
 
 export type LiveModuleExecutorContext<TInput> = Omit<ModuleRunContext<TInput>, 'input' | 'mode'> & {
 	input: unknown;

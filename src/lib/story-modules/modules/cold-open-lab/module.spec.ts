@@ -1,15 +1,15 @@
 // Created: 2026-05-26 13:56
 
 import { describe, expect, it } from 'vitest';
-import { ModuleRunner } from '$lib/application/moduleRunner';
-import { GENERIC_WRITING_ADVICE_PHRASES } from '$lib/core/domain/proseQuality';
-import { coldOpenLabFixtureInput } from '$lib/story-modules/modules/cold-open-lab/fixtures';
-import { coldOpenLabModule } from '$lib/story-modules/modules/cold-open-lab/module';
+import { ModuleRunner } from '#lib/application/moduleRunner.js';
+import { GENERIC_WRITING_ADVICE_PHRASES } from '#lib/core/domain/proseQuality.js';
+import { coldOpenLabFixtureInput } from '#lib/story-modules/modules/cold-open-lab/fixtures.js';
+import { coldOpenLabModule } from '#lib/story-modules/modules/cold-open-lab/module.js';
 import {
 	COLD_OPEN_LAB_PROMPT_VERSION,
 	buildColdOpenLabProviderMessages
-} from '$lib/story-modules/modules/cold-open-lab/prompts';
-import { createModuleFixtureContext } from '$lib/story-modules/testSupport';
+} from '#lib/story-modules/modules/cold-open-lab/prompts.js';
+import { createModuleFixtureContext } from '#lib/story-modules/testSupport.js';
 
 describe('cold open lab module', () => {
 	it('returns provenance-capable cold open variants in fixture mode', async () => {

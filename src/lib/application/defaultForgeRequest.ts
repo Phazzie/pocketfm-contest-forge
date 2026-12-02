@@ -1,6 +1,6 @@
 // Created: 2026-05-29 12:22
 
-import type { ForgeRequest } from '$lib/core/contracts/contestForgeContract';
+import type { ForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
 
 export const defaultForgeRequest: ForgeRequest = {
 	contestId: 'medieval-fantasy',

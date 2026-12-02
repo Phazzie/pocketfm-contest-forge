@@ -1,10 +1,10 @@
 // Created: 2026-05-26 13:56
 
 import { describe, expect, it } from 'vitest';
-import { ModuleRunner } from '$lib/application/moduleRunner';
-import { tropeMutationLabFixtureInput } from '$lib/story-modules/modules/trope-mutation-lab/fixtures';
-import { tropeMutationLabModule } from '$lib/story-modules/modules/trope-mutation-lab/module';
-import { createModuleFixtureContext } from '$lib/story-modules/testSupport';
+import { ModuleRunner } from '#lib/application/moduleRunner.js';
+import { tropeMutationLabFixtureInput } from '#lib/story-modules/modules/trope-mutation-lab/fixtures.js';
+import { tropeMutationLabModule } from '#lib/story-modules/modules/trope-mutation-lab/module.js';
+import { createModuleFixtureContext } from '#lib/story-modules/testSupport.js';
 
 describe('trope mutation lab module', () => {
 	it('returns a familiar doorway and strange-room mutation in fixture mode', async () => {

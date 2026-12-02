@@ -1,13 +1,13 @@
 // Created: 2026-05-26 13:55
 
 import { describe, expect, it } from 'vitest';
-import { DeterministicStoryIntelligence } from '$lib/adapters/ai/deterministicStoryIntelligence';
-import { InMemoryContestResearchRepository } from '$lib/adapters/research/inMemoryContestResearchRepository';
-import { defaultForgeRequest } from '$lib/application/createDefaultForge';
-import { ModuleRunner } from '$lib/application/moduleRunner';
-import { createStoryStateFromForgeRequest } from '$lib/core/story-state/storyStateValidation';
-import { coldOpenLabFixtureInput } from '$lib/story-modules/modules/cold-open-lab/fixtures';
-import { coldOpenLabModule } from '$lib/story-modules/modules/cold-open-lab/module';
+import { DeterministicStoryIntelligence } from '#lib/adapters/ai/deterministicStoryIntelligence.js';
+import { InMemoryContestResearchRepository } from '#lib/adapters/research/inMemoryContestResearchRepository.js';
+import { defaultForgeRequest } from '#lib/application/createDefaultForge.js';
+import { ModuleRunner } from '#lib/application/moduleRunner.js';
+import { createStoryStateFromForgeRequest } from '#lib/core/story-state/storyStateValidation.js';
+import { coldOpenLabFixtureInput } from '#lib/story-modules/modules/cold-open-lab/fixtures.js';
+import { coldOpenLabModule } from '#lib/story-modules/modules/cold-open-lab/module.js';
 
 describe('module runner', () => {
 	it('returns typed success for a fixture-backed module', async () => {

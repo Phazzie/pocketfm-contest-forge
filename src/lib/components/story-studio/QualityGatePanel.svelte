@@ -1,7 +1,7 @@
 <!-- Created: 2026-05-29 15:42 -->
 
 <script lang="ts">
-	import type { StoryStudioArtifact } from '$lib/core/contracts/storyStudioContract';
+	import type { StoryStudioArtifact } from '#lib/core/contracts/storyStudioContract.js';
 
 	interface Props {
 		artifact: StoryStudioArtifact;

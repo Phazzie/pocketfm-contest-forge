@@ -2,8 +2,8 @@
 
 import { describe, expect, it } from 'vitest';
 import { allMechanismIds, validateForgeRequest, type MechanismId } from './contestForgeContract';
-import { defaultForgeRequest } from '$lib/application/createDefaultForge';
-import { contestBriefs } from '$lib/core/domain/contestResearch';
+import { defaultForgeRequest } from '#lib/application/createDefaultForge.js';
+import { contestBriefs } from '#lib/core/domain/contestResearch.js';
 
 describe('contest forge contract', () => {
 	it('accepts the default request because it has enough serial structure', () => {

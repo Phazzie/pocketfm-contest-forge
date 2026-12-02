@@ -58,6 +58,9 @@ Schema failure:
 
 ## Story Module Boundary
 
+Library imports in this boundary use the `#lib` package subpath. That path change does not alter
+prompts, schemas, providers, or fail-closed behavior.
+
 Each story module owns its prompt version and runtime schema. The module runner must validate:
 
 - module input;

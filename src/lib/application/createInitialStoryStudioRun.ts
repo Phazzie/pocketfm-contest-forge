@@ -1,6 +1,6 @@
 // Created: 2026-05-29 12:20
 
-import type { ContestBrief } from '$lib/core/contracts/contestForgeContract';
+import type { ContestBrief } from '#lib/core/contracts/contestForgeContract.js';
 import {
 	createContestFreshnessFromBrief,
 	createLockedStoryStudioArtifact,
@@ -8,7 +8,7 @@ import {
 	storyStudioArtifactLabels,
 	summarizeStoryStudioArtifacts,
 	type StoryStudioRun
-} from '$lib/core/contracts/storyStudioContract';
+} from '#lib/core/contracts/storyStudioContract.js';
 
 export function createInitialStoryStudioRun(
 	brief: ContestBrief,

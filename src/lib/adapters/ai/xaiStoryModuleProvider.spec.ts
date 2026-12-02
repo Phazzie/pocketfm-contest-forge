@@ -1,7 +1,7 @@
 // Created: 2026-05-28 05:01
 
 import { describe, expect, it } from 'vitest';
-import type { StoryModuleProviderRequest } from '$lib/core/ports/storyModuleProviderPort';
+import type { StoryModuleProviderRequest } from '#lib/core/ports/storyModuleProviderPort.js';
 import {
 	XAI_DEFAULT_MODEL,
 	XAI_DEFAULT_REASONING_EFFORT,

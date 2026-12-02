@@ -8,8 +8,8 @@ import {
 } from './contract';
 import { bingeDebtLedgerFixtureOutput } from './fixtures';
 import { BINGE_DEBT_LEDGER_PROMPT_VERSION } from './prompts';
-import type { StoryModule } from '$lib/story-modules/types';
-import { createFixtureProvenance, moduleCompletedEvent } from '$lib/story-modules/types';
+import type { StoryModule } from '#lib/story-modules/types.js';
+import { createFixtureProvenance, moduleCompletedEvent } from '#lib/story-modules/types.js';
 
 export const bingeDebtLedgerModule: StoryModule<BingeDebtLedgerInput, BingeDebtLedgerOutput> = {
 	id: 'binge-debt-ledger',
