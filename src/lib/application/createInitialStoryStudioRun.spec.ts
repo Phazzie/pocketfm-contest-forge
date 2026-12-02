@@ -1,10 +1,10 @@
 // Created: 2026-05-29 12:20
 
 import { describe, expect, it } from 'vitest';
-import { createInitialStoryStudioRun } from '$lib/application/createInitialStoryStudioRun';
-import { defaultForgeRequest } from '$lib/application/defaultForgeRequest';
-import { InMemoryContestResearchRepository } from '$lib/adapters/research/inMemoryContestResearchRepository';
-import { storyStudioArtifactIds } from '$lib/core/contracts/storyStudioContract';
+import { createInitialStoryStudioRun } from '#lib/application/createInitialStoryStudioRun.js';
+import { defaultForgeRequest } from '#lib/application/defaultForgeRequest.js';
+import { InMemoryContestResearchRepository } from '#lib/adapters/research/inMemoryContestResearchRepository.js';
+import { storyStudioArtifactIds } from '#lib/core/contracts/storyStudioContract.js';
 
 describe('create initial Story Studio run', () => {
 	it('returns locked production artifacts without fixture prose', () => {

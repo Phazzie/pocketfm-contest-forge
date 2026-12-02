@@ -1,10 +1,10 @@
 // Created: 2026-05-26 13:56
 
 import { describe, expect, it } from 'vitest';
-import { ModuleRunner } from '$lib/application/moduleRunner';
-import { cliffhangerFuturesFixtureInput } from '$lib/story-modules/modules/cliffhanger-futures/fixtures';
-import { cliffhangerFuturesModule } from '$lib/story-modules/modules/cliffhanger-futures/module';
-import { createModuleFixtureContext } from '$lib/story-modules/testSupport';
+import { ModuleRunner } from '#lib/application/moduleRunner.js';
+import { cliffhangerFuturesFixtureInput } from '#lib/story-modules/modules/cliffhanger-futures/fixtures.js';
+import { cliffhangerFuturesModule } from '#lib/story-modules/modules/cliffhanger-futures/module.js';
+import { createModuleFixtureContext } from '#lib/story-modules/testSupport.js';
 
 describe('cliffhanger futures module', () => {
 	it('prices cliffhangers with payoff warnings in fixture mode', async () => {

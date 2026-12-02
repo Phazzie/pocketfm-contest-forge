@@ -1,20 +1,20 @@
 // Created: 2026-05-29 11:08
 
-import { LiveModuleExecutor } from '$lib/application/liveModuleExecutor';
-import { toStoryModulePlanResult } from '$lib/application/storyModulePlanResult';
+import { LiveModuleExecutor } from '#lib/application/liveModuleExecutor.js';
+import { toStoryModulePlanResult } from '#lib/application/storyModulePlanResult.js';
 import {
 	buildBingeDebtLedgerInputFromColdOpen,
 	buildCouncilReviewInput,
 	buildCliffhangerFuturesInputFromLiveArtifacts,
 	buildColdOpenLabInput,
 	buildTropeMutationLabInputFromLiveArtifacts
-} from '$lib/application/storyModuleInputs';
-import type { LiveModuleExecutorConfig } from '$lib/application/liveModuleExecutor';
+} from '#lib/application/storyModuleInputs.js';
+import type { LiveModuleExecutorConfig } from '#lib/application/liveModuleExecutor.js';
 import type {
 	ContestBrief,
 	ForgeRequest,
 	MechanismId
-} from '$lib/core/contracts/contestForgeContract';
+} from '#lib/core/contracts/contestForgeContract.js';
 import {
 	createContestFreshnessFromBrief,
 	createLockedStoryStudioArtifact,
@@ -24,35 +24,35 @@ import {
 	type StoryStudioArtifact,
 	type StoryStudioArtifactId,
 	type StoryStudioResponse
-} from '$lib/core/contracts/storyStudioContract';
-import { validateForgeRequest } from '$lib/core/contracts/contestForgeContract';
-import type { ContestResearchPort } from '$lib/core/ports/contestResearchPort';
-import type { StoryModuleProvider } from '$lib/core/ports/storyModuleProviderPort';
-import { createStoryStateFromForgeRequest } from '$lib/core/story-state/storyStateValidation';
-import type { StoryModuleRegistry } from '$lib/story-modules/registry';
+} from '#lib/core/contracts/storyStudioContract.js';
+import { validateForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
+import type { ContestResearchPort } from '#lib/core/ports/contestResearchPort.js';
+import type { StoryModuleProvider } from '#lib/core/ports/storyModuleProviderPort.js';
+import { createStoryStateFromForgeRequest } from '#lib/core/story-state/storyStateValidation.js';
+import type { StoryModuleRegistry } from '#lib/story-modules/registry.js';
 import {
 	buildColdOpenLabProviderInput,
 	buildColdOpenLabProviderMessages
-} from '$lib/story-modules/modules/cold-open-lab/prompts';
-import { coldOpenLabOutputSchema } from '$lib/story-modules/modules/cold-open-lab/contract';
+} from '#lib/story-modules/modules/cold-open-lab/prompts.js';
+import { coldOpenLabOutputSchema } from '#lib/story-modules/modules/cold-open-lab/contract.js';
 import {
 	buildBingeDebtLedgerProviderInput,
 	buildBingeDebtLedgerProviderMessages
-} from '$lib/story-modules/modules/binge-debt-ledger/prompts';
-import { bingeDebtLedgerOutputSchema } from '$lib/story-modules/modules/binge-debt-ledger/contract';
+} from '#lib/story-modules/modules/binge-debt-ledger/prompts.js';
+import { bingeDebtLedgerOutputSchema } from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
 import {
 	buildCliffhangerFuturesProviderInput,
 	buildCliffhangerFuturesProviderMessages
-} from '$lib/story-modules/modules/cliffhanger-futures/prompts';
-import { cliffhangerFuturesOutputSchema } from '$lib/story-modules/modules/cliffhanger-futures/contract';
+} from '#lib/story-modules/modules/cliffhanger-futures/prompts.js';
+import { cliffhangerFuturesOutputSchema } from '#lib/story-modules/modules/cliffhanger-futures/contract.js';
 import {
 	buildTropeMutationLabProviderInput,
 	buildTropeMutationLabProviderMessages
-} from '$lib/story-modules/modules/trope-mutation-lab/prompts';
+} from '#lib/story-modules/modules/trope-mutation-lab/prompts.js';
 import {
 	buildCouncilReviewProviderInput,
 	buildCouncilReviewProviderMessages
-} from '$lib/story-modules/modules/council-review/prompts';
+} from '#lib/story-modules/modules/council-review/prompts.js';
 
 export interface RunLiveStoryStudioConfig {
 	now?: () => Date;

@@ -6,17 +6,17 @@ import {
 	type ProseQualityIssue,
 	type ProseQualityResult,
 	type ProseQualityReview
-} from '$lib/core/domain/proseQuality';
-import { bingeDebtLedgerOutputSchema } from '$lib/story-modules/modules/binge-debt-ledger/contract';
-import { cliffhangerFuturesOutputSchema } from '$lib/story-modules/modules/cliffhanger-futures/contract';
+} from '#lib/core/domain/proseQuality.js';
+import { bingeDebtLedgerOutputSchema } from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
+import { cliffhangerFuturesOutputSchema } from '#lib/story-modules/modules/cliffhanger-futures/contract.js';
 import {
 	tropeMutationLabInputSchema,
 	tropeMutationLabOutputSchema
-} from '$lib/story-modules/modules/trope-mutation-lab/contract';
+} from '#lib/story-modules/modules/trope-mutation-lab/contract.js';
 import {
 	councilReviewOutputSchema,
 	councilRoleIds
-} from '$lib/story-modules/modules/council-review/contract';
+} from '#lib/story-modules/modules/council-review/contract.js';
 
 export type LiveModuleQualityGate = (review: ProseQualityReview) => ProseQualityResult;
 

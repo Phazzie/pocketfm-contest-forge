@@ -1,6 +1,6 @@
 // Created: 2026-05-26 01:22
 
-import type { MechanismId } from '$lib/core/contracts/contestForgeContract';
+import type { MechanismId } from '#lib/core/contracts/contestForgeContract.js';
 
 export interface MechanismDefinition {
 	id: MechanismId;

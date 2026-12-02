@@ -6,7 +6,7 @@ import type {
 	ForgeRequest,
 	MechanismOutput,
 	RetentionSimulation
-} from '$lib/core/contracts/contestForgeContract';
+} from '#lib/core/contracts/contestForgeContract.js';
 
 export interface StoryIntelligencePort {
 	premise(request: ForgeRequest, brief: ContestBrief): string;

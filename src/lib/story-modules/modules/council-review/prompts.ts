@@ -5,7 +5,7 @@ import type {
 	SerializableProviderInput,
 	SerializableProviderValue,
 	StoryModuleProviderMessage
-} from '$lib/core/ports/storyModuleProviderPort';
+} from '#lib/core/ports/storyModuleProviderPort.js';
 
 export const COUNCIL_REVIEW_PROMPT_VERSION = 'council-review.v2';
 

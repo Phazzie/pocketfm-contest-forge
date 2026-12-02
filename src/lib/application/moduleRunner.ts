@@ -1,13 +1,13 @@
 // Created: 2026-05-26 13:45
 
-import { validateStoryState } from '$lib/core/story-state/storyStateValidation';
+import { validateStoryState } from '#lib/core/story-state/storyStateValidation.js';
 import type {
 	ModuleIssue,
 	ModuleRunContext,
 	ModuleRunResult,
 	StoryModule
-} from '$lib/story-modules/types';
-import { createFixtureProvenance } from '$lib/story-modules/types';
+} from '#lib/story-modules/types.js';
+import { createFixtureProvenance } from '#lib/story-modules/types.js';
 
 export type ModuleRunnerContext<TInput> = Omit<ModuleRunContext<TInput>, 'input'> & {
 	input: unknown;

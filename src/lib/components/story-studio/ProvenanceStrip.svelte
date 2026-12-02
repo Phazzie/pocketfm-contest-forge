@@ -1,7 +1,7 @@
 <!-- Created: 2026-05-29 15:42 -->
 
 <script lang="ts">
-	import type { StoryModulePlanProvenance } from '$lib/core/contracts/contestForgeContract';
+	import type { StoryModulePlanProvenance } from '#lib/core/contracts/contestForgeContract.js';
 
 	interface Props {
 		provenance: StoryModulePlanProvenance;

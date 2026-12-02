@@ -5,8 +5,8 @@
 		ContestBrief,
 		ContestGenre,
 		MechanismId
-	} from '$lib/core/contracts/contestForgeContract';
-	import type { mechanismCatalog } from '$lib/core/domain/mechanisms';
+	} from '#lib/core/contracts/contestForgeContract.js';
+	import type { mechanismCatalog } from '#lib/core/domain/mechanisms.js';
 
 	interface Props {
 		briefs: ContestBrief[];

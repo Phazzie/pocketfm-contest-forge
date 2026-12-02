@@ -1,21 +1,21 @@
 // Created: 2026-05-29 11:08
 
 import { describe, expect, it } from 'vitest';
-import { defaultForgeRequest } from '$lib/application/defaultForgeRequest';
-import { RunLiveStoryStudio } from '$lib/application/runLiveStoryStudio';
-import type { RunLiveStoryStudioConfig } from '$lib/application/runLiveStoryStudio';
-import { InMemoryContestResearchRepository } from '$lib/adapters/research/inMemoryContestResearchRepository';
+import { defaultForgeRequest } from '#lib/application/defaultForgeRequest.js';
+import { RunLiveStoryStudio } from '#lib/application/runLiveStoryStudio.js';
+import type { RunLiveStoryStudioConfig } from '#lib/application/runLiveStoryStudio.js';
+import { InMemoryContestResearchRepository } from '#lib/adapters/research/inMemoryContestResearchRepository.js';
 import type {
 	StoryModuleProvider,
 	StoryModuleProviderRequest,
 	StoryModuleProviderResult
-} from '$lib/core/ports/storyModuleProviderPort';
-import { createStoryModuleRegistry, defaultStoryModules } from '$lib/story-modules/registry';
-import type { ColdOpenLabOutput } from '$lib/story-modules/modules/cold-open-lab/contract';
-import type { BingeDebtLedgerOutput } from '$lib/story-modules/modules/binge-debt-ledger/contract';
-import type { CliffhangerFuturesOutput } from '$lib/story-modules/modules/cliffhanger-futures/contract';
-import type { CouncilReviewOutput } from '$lib/story-modules/modules/council-review/contract';
-import type { TropeMutationLabOutput } from '$lib/story-modules/modules/trope-mutation-lab/contract';
+} from '#lib/core/ports/storyModuleProviderPort.js';
+import { createStoryModuleRegistry, defaultStoryModules } from '#lib/story-modules/registry.js';
+import type { ColdOpenLabOutput } from '#lib/story-modules/modules/cold-open-lab/contract.js';
+import type { BingeDebtLedgerOutput } from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
+import type { CliffhangerFuturesOutput } from '#lib/story-modules/modules/cliffhanger-futures/contract.js';
+import type { CouncilReviewOutput } from '#lib/story-modules/modules/council-review/contract.js';
+import type { TropeMutationLabOutput } from '#lib/story-modules/modules/trope-mutation-lab/contract.js';
 
 const generatedAt = '2026-05-29T11:08:00.000Z';
 const requestedAt = '2026-05-29T11:08:01.000Z';

@@ -8,7 +8,7 @@ import type {
 	StoryModulePlanProvenance,
 	StoryModulePlanResult,
 	StoryModulePlanTrackingEvent
-} from '$lib/core/contracts/contestForgeContract';
+} from '#lib/core/contracts/contestForgeContract.js';
 
 export const storyStudioArtifactIds = [
 	'cold-open-lab',

@@ -1,10 +1,10 @@
 // Created: 2026-05-26 13:56
 
 import { describe, expect, it } from 'vitest';
-import { ModuleRunner } from '$lib/application/moduleRunner';
-import { bingeDebtLedgerFixtureInput } from '$lib/story-modules/modules/binge-debt-ledger/fixtures';
-import { bingeDebtLedgerModule } from '$lib/story-modules/modules/binge-debt-ledger/module';
-import { createModuleFixtureContext } from '$lib/story-modules/testSupport';
+import { ModuleRunner } from '#lib/application/moduleRunner.js';
+import { bingeDebtLedgerFixtureInput } from '#lib/story-modules/modules/binge-debt-ledger/fixtures.js';
+import { bingeDebtLedgerModule } from '#lib/story-modules/modules/binge-debt-ledger/module.js';
+import { createModuleFixtureContext } from '#lib/story-modules/testSupport.js';
 
 describe('binge debt ledger module', () => {
 	it('returns opened, paid, and payoff-window debt records in fixture mode', async () => {

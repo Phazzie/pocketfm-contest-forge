@@ -5,7 +5,7 @@ import {
 	createStoryModuleRegistry,
 	defaultStoryModuleRegistry,
 	defaultStoryModules
-} from '$lib/story-modules/registry';
+} from '#lib/story-modules/registry.js';
 
 describe('story module registry', () => {
 	it('can find each initial story module', () => {

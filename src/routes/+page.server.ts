@@ -9,21 +9,21 @@ import {
 	XAI_API_KEY
 } from '$app/env/private';
 import { fail, type Actions } from '@sveltejs/kit';
-import { createInitialStoryStudioRun } from '$lib/application/createInitialStoryStudioRun';
-import { defaultForgeRequest } from '$lib/application/defaultForgeRequest';
-import { RunLiveStoryStudio } from '$lib/application/runLiveStoryStudio';
-import { createStoryModuleProviderFromEnv } from '$lib/adapters/ai/storyModuleProviderFactory';
-import { InMemoryContestResearchRepository } from '$lib/adapters/research/inMemoryContestResearchRepository';
-import type { ForgeRequest, RiskTolerance } from '$lib/core/contracts/contestForgeContract';
+import { createInitialStoryStudioRun } from '#lib/application/createInitialStoryStudioRun.js';
+import { defaultForgeRequest } from '#lib/application/defaultForgeRequest.js';
+import { RunLiveStoryStudio } from '#lib/application/runLiveStoryStudio.js';
+import { createStoryModuleProviderFromEnv } from '#lib/adapters/ai/storyModuleProviderFactory.js';
+import { InMemoryContestResearchRepository } from '#lib/adapters/research/inMemoryContestResearchRepository.js';
+import type { ForgeRequest, RiskTolerance } from '#lib/core/contracts/contestForgeContract.js';
 import {
 	isContestGenre,
 	isMechanismId,
 	validateForgeRequest
-} from '$lib/core/contracts/contestForgeContract';
-import type { StoryStudioResponse } from '$lib/core/contracts/storyStudioContract';
-import { mechanismCatalog } from '$lib/core/domain/mechanisms';
-import { consumeLiveAiQuota, verifyLiveAiAccessCode } from '$lib/server/liveAiAccess';
-import { defaultStoryModuleRegistry } from '$lib/story-modules/registry';
+} from '#lib/core/contracts/contestForgeContract.js';
+import type { StoryStudioResponse } from '#lib/core/contracts/storyStudioContract.js';
+import { mechanismCatalog } from '#lib/core/domain/mechanisms.js';
+import { consumeLiveAiQuota, verifyLiveAiAccessCode } from '#lib/server/liveAiAccess.js';
+import { defaultStoryModuleRegistry } from '#lib/story-modules/registry.js';
 
 const LIVE_STORY_STUDIO_PROVIDER_TIMEOUT_MS = 55_000;
 const LIVE_STORY_STUDIO_EXECUTOR_TIMEOUT_MS = 56_000;

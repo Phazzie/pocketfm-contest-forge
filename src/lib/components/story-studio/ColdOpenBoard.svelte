@@ -1,8 +1,8 @@
 <!-- Created: 2026-05-29 15:42 -->
 
 <script lang="ts">
-	import type { StoryStudioArtifact } from '$lib/core/contracts/storyStudioContract';
-	import { coldOpenLabOutputSchema } from '$lib/story-modules/modules/cold-open-lab/contract';
+	import type { StoryStudioArtifact } from '#lib/core/contracts/storyStudioContract.js';
+	import { coldOpenLabOutputSchema } from '#lib/story-modules/modules/cold-open-lab/contract.js';
 
 	interface Props {
 		artifact: StoryStudioArtifact;

@@ -6,7 +6,7 @@ import type {
 	StoryModuleProviderFailure,
 	StoryModuleProviderRequest,
 	StoryModuleProviderResult
-} from '$lib/core/ports/storyModuleProviderPort';
+} from '#lib/core/ports/storyModuleProviderPort.js';
 
 export const ANTHROPIC_MESSAGES_ENDPOINT = 'https://api.anthropic.com/v1/messages';
 export const ANTHROPIC_VERSION = '2026-10-21';

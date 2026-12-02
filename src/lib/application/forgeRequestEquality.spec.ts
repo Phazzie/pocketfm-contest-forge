@@ -1,8 +1,8 @@
 // Created: 2026-05-29 16:14
 
 import { describe, expect, it } from 'vitest';
-import { defaultForgeRequest } from '$lib/application/defaultForgeRequest';
-import type { ForgeRequest } from '$lib/core/contracts/contestForgeContract';
+import { defaultForgeRequest } from '#lib/application/defaultForgeRequest.js';
+import type { ForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
 import { mechanismsMatch, requestsMatch } from './forgeRequestEquality';
 
 interface ForgeRequestOverrides extends Omit<Partial<ForgeRequest>, 'seed'> {

@@ -1,6 +1,6 @@
 // Created: 2026-05-26 01:22
 
-import type { ContestBrief } from '$lib/core/contracts/contestForgeContract';
+import type { ContestBrief } from '#lib/core/contracts/contestForgeContract.js';
 
 const retrievedAt = '2026-05-29T16:00:00.000Z';
 const staleAfter = '2026-06-05T16:00:00.000Z';

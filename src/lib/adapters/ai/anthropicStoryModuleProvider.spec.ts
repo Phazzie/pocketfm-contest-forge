@@ -1,7 +1,7 @@
 // Created: 2026-12-01
 
 import { describe, expect, it } from 'vitest';
-import type { StoryModuleProviderRequest } from '$lib/core/ports/storyModuleProviderPort';
+import type { StoryModuleProviderRequest } from '#lib/core/ports/storyModuleProviderPort.js';
 import {
 	ANTHROPIC_DEFAULT_MAX_TOKENS,
 	ANTHROPIC_MESSAGES_ENDPOINT,
