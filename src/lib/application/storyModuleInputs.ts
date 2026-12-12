@@ -285,6 +285,11 @@ function evidenceForArtifact(artifact: StoryStudioArtifact): string[] {
 			return tropeMutationEvidence(artifact);
 		case 'council-review':
 			return [artifact.summary];
+		case 'obsession-graph':
+		case 'drop-off-simulator':
+		case 'ear-test':
+		case 'repeatable-ritual':
+			return [artifact.summary];
 	}
 }
 

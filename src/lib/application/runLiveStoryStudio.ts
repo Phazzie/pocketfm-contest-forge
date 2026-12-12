@@ -28,6 +28,7 @@ import {
 import { validateForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
 import type { ContestResearchPort } from '#lib/core/ports/contestResearchPort.js';
 import type { StoryModuleProvider } from '#lib/core/ports/storyModuleProviderPort.js';
+import { assembleStoryStudioArtifacts } from '#lib/core/domain/storyStudioRunPlan.js';
 import { createStoryStateFromForgeRequest } from '#lib/core/story-state/storyStateValidation.js';
 import type { StoryModuleRegistry } from '#lib/story-modules/registry.js';
 import {
@@ -168,7 +169,7 @@ export class RunLiveStoryStudio {
 			requestedAt,
 			budget
 		});
-		const artifacts: StoryStudioArtifact[] = [...priorArtifacts, councilArtifact];
+		const artifacts = assembleStoryStudioArtifacts([...priorArtifacts, councilArtifact]);
 
 		return {
 			success: true,
