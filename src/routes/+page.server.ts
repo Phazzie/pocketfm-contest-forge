@@ -2,15 +2,19 @@
 
 import {
 	ANTHROPIC_API_KEY,
+	DATABASE_URL,
 	STORY_AI_ACCESS_CODE,
 	STORY_AI_REASONING_EFFORT,
 	XAI_API_KEY
 } from '$app/env/private';
+import { randomUUID } from 'node:crypto';
 import { fail, type Actions } from '@sveltejs/kit';
+import { consumeLiveRunQuota } from '#lib/application/consumeLiveRunQuota.js';
 import { createInitialStoryStudioRun } from '#lib/application/createInitialStoryStudioRun.js';
 import { defaultForgeRequest } from '#lib/application/defaultForgeRequest.js';
 import { RunLiveStoryStudio } from '#lib/application/runLiveStoryStudio.js';
 import { createStoryModuleProviderFromEnv } from '#lib/adapters/ai/storyModuleProviderFactory.js';
+import { postgresAccessQuotaFromEnv } from '#lib/adapters/persistence/postgresAccessQuota.js';
 import { InMemoryContestResearchRepository } from '#lib/adapters/research/inMemoryContestResearchRepository.js';
 import type { ForgeRequest, RiskTolerance } from '#lib/core/contracts/contestForgeContract.js';
 import {
@@ -25,7 +29,7 @@ import {
 	liveModelChoices
 } from '#lib/core/domain/liveModelCatalog.js';
 import { mechanismCatalog } from '#lib/core/domain/mechanisms.js';
-import { consumeLiveAiQuota, verifyLiveAiAccessCode } from '#lib/server/liveAiAccess.js';
+import { verifyLiveAiAccessCode } from '#lib/server/liveAiAccess.js';
 import { defaultStoryModuleRegistry } from '#lib/story-modules/registry.js';
 
 const LIVE_STORY_STUDIO_PROVIDER_TIMEOUT_MS = 55_000;
@@ -50,7 +54,8 @@ export async function load() {
 		defaultRequest: defaultForgeRequest,
 		briefs: research.list(),
 		mechanisms: mechanismCatalog,
-		liveModels: liveModelChoices
+		liveModels: liveModelChoices,
+		quotaSubmissionId: randomUUID()
 	};
 }
 
@@ -58,30 +63,30 @@ export const actions: Actions = {
 	runLiveStudio: async ({ request, getClientAddress }) => {
 		const formData = await request.formData();
 		const submittedRequest = parseForgeRequest(formData);
-		const clientKey = safeClientAddress(getClientAddress);
+		const clientAddress = readClientAddress(getClientAddress);
 		const accessFailure = verifyLiveAiAccessCode({
 			configuredAccessCode: STORY_AI_ACCESS_CODE,
 			submittedAccessCode: stringValue(formData, 'accessCode'),
-			clientKey
+			clientKey: clientAddress ?? `unaddressed-${randomUUID()}`
 		});
 
 		if (accessFailure) {
 			const storyStudio = storyStudioFailureFromAccessFailure(accessFailure);
 
-			return fail(statusForStoryStudioFailure(storyStudio), {
-				submittedRequest,
-				storyStudio
-			});
+			return fail(
+				statusForStoryStudioFailure(storyStudio),
+				liveActionData(submittedRequest, storyStudio)
+			);
 		}
 
 		const research = new InMemoryContestResearchRepository();
 		const requestFailure = validateLiveStudioRequest(submittedRequest, research);
 
 		if (requestFailure) {
-			return fail(statusForStoryStudioFailure(requestFailure), {
-				submittedRequest,
-				storyStudio: requestFailure
-			});
+			return fail(
+				statusForStoryStudioFailure(requestFailure),
+				liveActionData(submittedRequest, requestFailure)
+			);
 		}
 
 		const modelChoice = findLiveModelChoice(
@@ -104,21 +109,20 @@ export const actions: Actions = {
 				}
 			};
 
-			return fail(400, {
-				submittedRequest,
-				storyStudio
-			});
+			return fail(400, liveActionData(submittedRequest, storyStudio));
 		}
 
-		const quotaFailure = consumeLiveAiQuota({ clientKey });
+		const quotaFailure = await consumeLiveRunQuota({
+			openPort: () => postgresAccessQuotaFromEnv(DATABASE_URL),
+			clientKey: clientAddress,
+			idempotencyKey: stringValue(formData, 'quotaSubmissionId')
+		});
 
 		if (quotaFailure) {
-			const storyStudio = storyStudioFailureFromAccessFailure(quotaFailure);
-
-			return fail(statusForStoryStudioFailure(storyStudio), {
-				submittedRequest,
-				storyStudio
-			});
+			return fail(
+				statusForStoryStudioFailure(quotaFailure),
+				liveActionData(submittedRequest, quotaFailure)
+			);
 		}
 
 		const provider = createStoryModuleProviderFromEnv(
@@ -147,16 +151,13 @@ export const actions: Actions = {
 		).run(submittedRequest);
 
 		if (!storyStudio.success) {
-			return fail(statusForStoryStudioFailure(storyStudio), {
-				submittedRequest,
-				storyStudio
-			});
+			return fail(
+				statusForStoryStudioFailure(storyStudio),
+				liveActionData(submittedRequest, storyStudio)
+			);
 		}
 
-		return {
-			submittedRequest,
-			storyStudio
-		};
+		return liveActionData(submittedRequest, storyStudio);
 	}
 };
 
@@ -249,6 +250,8 @@ function statusForStoryStudioFailure(response: Extract<StoryStudioResponse, { su
 			return 403;
 		case 'ACCESS_NOT_CONFIGURED':
 			return 503;
+		case 'QUOTA_STORE_UNAVAILABLE':
+			return 503;
 		case 'RATE_LIMITED':
 			return 429;
 		case 'CONTEST_NOT_FOUND':
@@ -282,10 +285,26 @@ function riskToleranceValue(formData: FormData, name: string): RiskTolerance {
 	return defaultForgeRequest.riskTolerance;
 }
 
-function safeClientAddress(getClientAddress: () => string): string {
+function readClientAddress(getClientAddress: () => string): string | undefined {
 	try {
-		return getClientAddress();
+		const address = getClientAddress().trim();
+		return address.length > 0 ? address : undefined;
 	} catch {
-		return 'unknown-client';
+		return undefined;
 	}
+}
+
+function liveActionData(
+	submittedRequest: ForgeRequest,
+	storyStudio: StoryStudioResponse
+): {
+	submittedRequest: ForgeRequest;
+	storyStudio: StoryStudioResponse;
+	nextQuotaSubmissionId: string;
+} {
+	return {
+		submittedRequest,
+		storyStudio,
+		nextQuotaSubmissionId: randomUUID()
+	};
 }

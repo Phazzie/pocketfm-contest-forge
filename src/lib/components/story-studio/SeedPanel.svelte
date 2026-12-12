@@ -25,6 +25,7 @@
 		selectedMechanisms: MechanismId[];
 		selectedModel: string;
 		liveAccessCode: string;
+		quotaSubmissionId: string;
 		isLiveSubmitting: boolean;
 		onSubmit: () => void;
 	}
@@ -45,6 +46,7 @@
 		liveModels,
 		selectedModel = $bindable(),
 		liveAccessCode = $bindable(),
+		quotaSubmissionId,
 		isLiveSubmitting,
 		onSubmit
 	}: Props = $props();
@@ -57,6 +59,7 @@
 </script>
 
 <form class="control-rail" method="POST" action="?/runLiveStudio" onsubmit={onSubmit}>
+	<input type="hidden" name="quotaSubmissionId" value={quotaSubmissionId} />
 	<div class="brand-lockup">
 		<div class="mark">PF</div>
 		<div>

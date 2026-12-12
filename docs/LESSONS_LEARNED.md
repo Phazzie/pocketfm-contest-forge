@@ -41,6 +41,12 @@ The old mechanism list was easy to extend but hard to govern. TypeScript alone c
 
 Decision: every story module owns Zod input/output schemas, prompt versions, quality gates, provenance, and tracking events.
 
+## A Serverless Rate Limit Has to Leave the Process
+
+An in-memory three-runs-per-hour cap resets whenever a new serverless instance handles the request, so a writer can exceed the cap by landing on a cold instance. The cap has to live in Postgres, behind a port, with the count checked and incremented in one statement. The page still has to render when that database is not configured, and the live action has to fail closed instead of calling the model.
+
+Decision: `AccessQuotaPort` owns the quota. The Postgres adapter is the only SQL. Tests use an in-memory double. A missing `DATABASE_URL` returns unavailable and does not start a live run.
+
 ## Scaffolding Prevents Architecture Drift
 
 Copying a module by hand invites missing prompts, fixtures, docs, or fail-closed behavior.

@@ -8,6 +8,9 @@ export const variables = defineEnvVars({
 	ANTHROPIC_API_KEY: {
 		schema: optionalString
 	},
+	DATABASE_URL: {
+		schema: optionalString
+	},
 	STORY_AI_ACCESS_CODE: {
 		schema: optionalString
 	},

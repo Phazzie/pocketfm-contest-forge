@@ -65,6 +65,7 @@
 	);
 	const studioRun = $derived(storyStudio?.success ? storyStudio.data : selectedInitialStudioRun);
 	const studioError = $derived(storyStudio && !storyStudio.success ? storyStudio.error : null);
+	const quotaSubmissionId = $derived(form?.nextQuotaSubmissionId ?? data.quotaSubmissionId);
 
 	function markLiveSubmit() {
 		isLiveSubmitting = true;
@@ -102,6 +103,7 @@
 			liveModels={data.liveModels}
 			bind:selectedModel
 			bind:liveAccessCode
+			{quotaSubmissionId}
 			{isLiveSubmitting}
 			onSubmit={markLiveSubmit}
 		/>
