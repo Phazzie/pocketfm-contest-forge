@@ -21,6 +21,10 @@ describe('story studio contract', () => {
 	it('recognizes only production story studio artifact ids', () => {
 		expect(isStoryStudioArtifactId('cold-open-lab')).toBe(true);
 		expect(isStoryStudioArtifactId('council-review')).toBe(true);
+		expect(isStoryStudioArtifactId('obsession-graph')).toBe(true);
+		expect(isStoryStudioArtifactId('drop-off-simulator')).toBe(true);
+		expect(isStoryStudioArtifactId('ear-test')).toBe(true);
+		expect(isStoryStudioArtifactId('repeatable-ritual')).toBe(true);
 		expect(isStoryStudioArtifactId('fixture-score')).toBe(false);
 	});
 

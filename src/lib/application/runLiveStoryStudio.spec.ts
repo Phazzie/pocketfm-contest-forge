@@ -10,6 +10,14 @@ import type {
 	StoryModuleProviderRequest,
 	StoryModuleProviderResult
 } from '#lib/core/ports/storyModuleProviderPort.js';
+import type {
+	StoryStudioArtifact,
+	StoryStudioArtifactId
+} from '#lib/core/contracts/storyStudioContract.js';
+import {
+	notShippedStoryStudioSummary,
+	storyStudioRunPlan
+} from '#lib/core/domain/storyStudioRunPlan.js';
 import { createStoryModuleRegistry, defaultStoryModules } from '#lib/story-modules/registry.js';
 import type { ColdOpenLabOutput } from '#lib/story-modules/modules/cold-open-lab/contract.js';
 import type { BingeDebtLedgerOutput } from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
@@ -58,37 +66,40 @@ describe('run live story studio', () => {
 			expect(result.data.generationMode).toBe('live-ai');
 			expect(result.data.mode).toBe('production');
 			expect(result.data.requestedAt).toBe(requestedAt);
-			expect(result.data.artifacts.map((artifact) => artifact.id)).toEqual([
-				'cold-open-lab',
-				'binge-debt-ledger',
-				'cliffhanger-futures',
-				'trope-mutation-lab',
-				'council-review'
-			]);
-			expect(result.data.artifacts[0]?.status).toBe('accepted');
-			expect(result.data.artifacts[0]?.result?.output).toMatchObject({
+			expect(result.data.artifacts.map((artifact) => artifact.id)).toEqual(
+				storyStudioRunPlan.map((step) => step.id)
+			);
+			expect(artifactById(result.data.artifacts, 'cold-open-lab').status).toBe('accepted');
+			expect(artifactById(result.data.artifacts, 'cold-open-lab').result?.output).toMatchObject({
 				winnerId: 'court-name-theft'
 			});
-			expect(result.data.artifacts[1]?.status).toBe('accepted');
-			expect(result.data.artifacts[1]?.result?.output).toMatchObject({
-				openedDebts: expect.arrayContaining([expect.objectContaining({ id: 'debt-stolen-name' })])
-			});
-			expect(result.data.artifacts[2]?.status).toBe('accepted');
-			expect(result.data.artifacts[2]?.result?.output).toMatchObject({
+			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').status).toBe('accepted');
+			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').result?.output).toMatchObject(
+				{
+					openedDebts: expect.arrayContaining([expect.objectContaining({ id: 'debt-stolen-name' })])
+				}
+			);
+			expect(artifactById(result.data.artifacts, 'cliffhanger-futures').status).toBe('accepted');
+			expect(
+				artifactById(result.data.artifacts, 'cliffhanger-futures').result?.output
+			).toMatchObject({
 				recommendationId: 'enemy-knows-name'
 			});
-			expect(result.data.artifacts[3]?.status).toBe('accepted');
-			expect(result.data.artifacts[3]?.result?.output).toMatchObject({
+			expect(artifactById(result.data.artifacts, 'trope-mutation-lab').status).toBe('accepted');
+			expect(
+				artifactById(result.data.artifacts, 'trope-mutation-lab').result?.output
+			).toMatchObject({
 				sceneProof: expect.stringContaining('court trial')
 			});
-			expect(result.data.artifacts[4]?.status).toBe('accepted');
-			expect(result.data.artifacts[4]?.result?.output).toMatchObject({
+			expect(artifactById(result.data.artifacts, 'council-review').status).toBe('accepted');
+			expect(artifactById(result.data.artifacts, 'council-review').result?.output).toMatchObject({
 				greenlight: 'ready-for-demo'
 			});
+			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
 				accepted: 5,
 				failed: 0,
-				locked: 0
+				locked: 4
 			});
 			expect(result.data.contestFreshness).toMatchObject({
 				source: 'curated',
@@ -97,12 +108,18 @@ describe('run live story studio', () => {
 				staleAfter: '2026-06-05T16:00:00.000Z'
 			});
 		}
-		expect(provider.requests).toHaveLength(5);
-		expect(provider.requests[0]?.moduleId).toBe('cold-open-lab');
-		expect(provider.requests[1]?.moduleId).toBe('binge-debt-ledger');
-		expect(provider.requests[2]?.moduleId).toBe('cliffhanger-futures');
-		expect(provider.requests[3]?.moduleId).toBe('trope-mutation-lab');
-		expect(provider.requests[4]?.moduleId).toBe('council-review');
+		expect(provider.requests.map((request) => request.moduleId)).toEqual(
+			storyStudioRunPlan.filter((step) => step.availability === 'live').map((step) => step.id)
+		);
+		const councilRequest = provider.requests.find(
+			(request) => request.moduleId === 'council-review'
+		);
+		const councilInput = JSON.stringify(councilRequest?.input);
+		expect(councilInput).not.toContain('obsession-graph');
+		expect(councilInput).not.toContain('drop-off-simulator');
+		expect(councilInput).not.toContain('ear-test');
+		expect(councilInput).not.toContain('repeatable-ritual');
+		expect(councilInput).not.toContain('not shipped yet');
 	});
 
 	it('rejects invalid forge requests before calling the provider', async () => {
@@ -149,16 +166,17 @@ describe('run live story studio', () => {
 
 		expect(result.success).toBe(true);
 		if (result.success) {
-			const coldOpen = result.data.artifacts[0];
+			const coldOpen = artifactById(result.data.artifacts, 'cold-open-lab');
 
-			expect(coldOpen?.status).toBe('failed');
-			expect(coldOpen?.result?.output).toBeUndefined();
-			expect(coldOpen?.issues.map((issue) => issue.code)).toContain('PROVIDER_UNAVAILABLE');
-			expect(result.data.artifacts[1]?.status).toBe('locked');
+			expect(coldOpen.status).toBe('failed');
+			expect(coldOpen.result?.output).toBeUndefined();
+			expect(coldOpen.issues.map((issue) => issue.code)).toContain('PROVIDER_UNAVAILABLE');
+			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').status).toBe('locked');
+			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
 				accepted: 0,
 				failed: 1,
-				locked: 4
+				locked: 8
 			});
 		}
 		expect(provider.requests).toHaveLength(1);
@@ -180,24 +198,25 @@ describe('run live story studio', () => {
 
 		expect(result.success).toBe(true);
 		if (result.success) {
-			expect(result.data.artifacts[0]?.status).toBe('accepted');
-			expect(result.data.artifacts[1]?.status).toBe('locked');
-			expect(result.data.artifacts[1]?.nextAction).toMatchObject({
+			expect(artifactById(result.data.artifacts, 'cold-open-lab').status).toBe('accepted');
+			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').status).toBe('locked');
+			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').nextAction).toMatchObject({
 				label: 'Select binge debt ledger'
 			});
-			expect(result.data.artifacts[2]?.status).toBe('locked');
-			expect(result.data.artifacts[2]?.nextAction).toMatchObject({
+			expect(artifactById(result.data.artifacts, 'cliffhanger-futures').status).toBe('locked');
+			expect(artifactById(result.data.artifacts, 'cliffhanger-futures').nextAction).toMatchObject({
 				label: 'Select cliffhanger futures'
 			});
-			expect(result.data.artifacts[3]?.status).toBe('locked');
-			expect(result.data.artifacts[3]?.nextAction).toMatchObject({
+			expect(artifactById(result.data.artifacts, 'trope-mutation-lab').status).toBe('locked');
+			expect(artifactById(result.data.artifacts, 'trope-mutation-lab').nextAction).toMatchObject({
 				label: 'Select trope mutation lab'
 			});
-			expect(result.data.artifacts[4]?.status).toBe('locked');
+			expect(artifactById(result.data.artifacts, 'council-review').status).toBe('locked');
+			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
 				accepted: 1,
 				failed: 0,
-				locked: 4
+				locked: 8
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual(['cold-open-lab']);
@@ -214,20 +233,15 @@ describe('run live story studio', () => {
 
 		expect(result.success).toBe(true);
 		if (result.success) {
-			expect(result.data.artifacts.map((artifact) => artifact.status)).toEqual([
-				'locked',
-				'locked',
-				'locked',
-				'locked',
-				'locked'
-			]);
-			expect(result.data.artifacts[0]?.nextAction).toMatchObject({
+			expect(result.data.artifacts.every((artifact) => artifact.status === 'locked')).toBe(true);
+			expect(artifactById(result.data.artifacts, 'cold-open-lab').nextAction).toMatchObject({
 				label: 'Select cold-open split test'
 			});
+			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
 				accepted: 0,
 				failed: 0,
-				locked: 5
+				locked: 9
 			});
 		}
 		expect(provider.requests).toHaveLength(0);
@@ -249,8 +263,8 @@ describe('run live story studio', () => {
 
 		expect(result.success).toBe(true);
 		if (result.success) {
-			expect(result.data.artifacts[0]?.status).toBe('accepted');
-			expect(result.data.artifacts[1]).toMatchObject({
+			expect(artifactById(result.data.artifacts, 'cold-open-lab').status).toBe('accepted');
+			expect(artifactById(result.data.artifacts, 'binge-debt-ledger')).toMatchObject({
 				id: 'binge-debt-ledger',
 				status: 'locked',
 				nextAction: {
@@ -258,11 +272,14 @@ describe('run live story studio', () => {
 					retryable: true
 				}
 			});
-			expect(result.data.artifacts[1]?.summary).toContain('live request budget');
+			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').summary).toContain(
+				'live request budget'
+			);
+			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
 				accepted: 1,
 				failed: 0,
-				locked: 4
+				locked: 8
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual(['cold-open-lab']);
@@ -277,15 +294,16 @@ describe('run live story studio', () => {
 
 		expect(result.success).toBe(true);
 		if (result.success) {
-			const bingeDebt = result.data.artifacts[1];
+			const bingeDebt = artifactById(result.data.artifacts, 'binge-debt-ledger');
 
-			expect(bingeDebt?.status).toBe('failed');
-			expect(bingeDebt?.result?.output).toBeUndefined();
-			expect(bingeDebt?.issues.map((issue) => issue.code)).toContain('PROVIDER_TIMEOUT');
+			expect(bingeDebt.status).toBe('failed');
+			expect(bingeDebt.result?.output).toBeUndefined();
+			expect(bingeDebt.issues.map((issue) => issue.code)).toContain('PROVIDER_TIMEOUT');
+			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
 				accepted: 1,
 				failed: 1,
-				locked: 3
+				locked: 7
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
@@ -304,15 +322,16 @@ describe('run live story studio', () => {
 
 		expect(result.success).toBe(true);
 		if (result.success) {
-			const cliffhanger = result.data.artifacts[2];
+			const cliffhanger = artifactById(result.data.artifacts, 'cliffhanger-futures');
 
-			expect(cliffhanger?.status).toBe('failed');
-			expect(cliffhanger?.result?.output).toBeUndefined();
-			expect(cliffhanger?.issues.map((issue) => issue.code)).toContain('PROSE_QUALITY_REJECTION');
+			expect(cliffhanger.status).toBe('failed');
+			expect(cliffhanger.result?.output).toBeUndefined();
+			expect(cliffhanger.issues.map((issue) => issue.code)).toContain('PROSE_QUALITY_REJECTION');
+			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
 				accepted: 2,
 				failed: 1,
-				locked: 2
+				locked: 6
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
@@ -333,15 +352,16 @@ describe('run live story studio', () => {
 
 		expect(result.success).toBe(true);
 		if (result.success) {
-			const trope = result.data.artifacts[3];
+			const trope = artifactById(result.data.artifacts, 'trope-mutation-lab');
 
-			expect(trope?.status).toBe('failed');
-			expect(trope?.result?.output).toBeUndefined();
-			expect(trope?.issues.map((issue) => issue.code)).toContain('SCHEMA_VALIDATION_FAILED');
+			expect(trope.status).toBe('failed');
+			expect(trope.result?.output).toBeUndefined();
+			expect(trope.issues.map((issue) => issue.code)).toContain('SCHEMA_VALIDATION_FAILED');
+			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
 				accepted: 3,
 				failed: 1,
-				locked: 1
+				locked: 5
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
@@ -364,15 +384,16 @@ describe('run live story studio', () => {
 
 		expect(result.success).toBe(true);
 		if (result.success) {
-			const council = result.data.artifacts[4];
+			const council = artifactById(result.data.artifacts, 'council-review');
 
-			expect(council?.status).toBe('failed');
-			expect(council?.result?.output).toBeUndefined();
-			expect(council?.issues.map((issue) => issue.code)).toContain('PROVIDER_TIMEOUT');
+			expect(council.status).toBe('failed');
+			expect(council.result?.output).toBeUndefined();
+			expect(council.issues.map((issue) => issue.code)).toContain('PROVIDER_TIMEOUT');
+			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
 				accepted: 4,
 				failed: 1,
-				locked: 0
+				locked: 4
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
@@ -400,23 +421,53 @@ describe('run live story studio', () => {
 
 		expect(result.success).toBe(true);
 		if (result.success) {
-			expect(result.data.artifacts[0]).toMatchObject({
+			expect(artifactById(result.data.artifacts, 'cold-open-lab')).toMatchObject({
 				id: 'cold-open-lab',
 				status: 'failed',
 				summary: 'Cold Open Lab is not registered, so Story Studio cannot run it.'
 			});
-			expect(result.data.artifacts[0]?.issues.map((issue) => issue.code)).toContain(
-				'MODULE_NOT_REGISTERED'
-			);
+			expect(
+				artifactById(result.data.artifacts, 'cold-open-lab').issues.map((issue) => issue.code)
+			).toContain('MODULE_NOT_REGISTERED');
+			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
 				accepted: 0,
 				failed: 1,
-				locked: 4
+				locked: 8
 			});
 		}
 		expect(provider.requests).toHaveLength(0);
 	});
 });
+
+function artifactById(
+	artifacts: StoryStudioArtifact[],
+	id: StoryStudioArtifactId
+): StoryStudioArtifact {
+	const found = artifacts.find((artifact) => artifact.id === id);
+
+	if (!found) {
+		throw new Error(`Missing artifact ${id}`);
+	}
+
+	return found;
+}
+
+function expectNotShippedCards(artifacts: StoryStudioArtifact[]) {
+	for (const step of storyStudioRunPlan.filter((item) => item.availability === 'not-shipped')) {
+		const card = artifactById(artifacts, step.id);
+
+		expect(card).toMatchObject({
+			status: 'locked',
+			availability: 'not-shipped',
+			wave: step.wave
+		});
+		expect(card.summary).toBe(notShippedStoryStudioSummary(step));
+		expect(card.result).toBeUndefined();
+		expect(card.provenance).toBeUndefined();
+		expect(card.nextAction?.retryable).toBe(false);
+	}
+}
 
 async function runUseCase(
 	provider: StoryModuleProvider,

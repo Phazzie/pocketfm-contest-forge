@@ -38,11 +38,13 @@ provider diagnostics in provenance/tracking events. Keeping this service separat
 diagnostics and repair policy from leaking into fixture/demo module implementations.
 
 `src/lib/application/runLiveStoryStudio.ts` is the production live use case. It validates a
-`ForgeRequest`, resolves the contest brief, builds story state, runs the live story modules in a
-fixed order through `LiveModuleExecutor`, and returns a `StoryStudioResponse` with accepted,
-failed, rejected, or locked artifacts. The Svelte page submits to `runLiveStudio`; the route layer
-owns access-code/rate-limit checks and passes private env values to the xAI adapter without exposing
-them to the browser.
+`ForgeRequest`, resolves the contest brief, builds story state, and runs the five live story modules
+through `LiveModuleExecutor` in the order declared by `src/lib/core/domain/storyStudioRunPlan.ts`.
+That plan also places four unshipped steps beside the chain. Those steps return locked cards and do
+not call a provider. The use case returns a `StoryStudioResponse` with accepted, failed, rejected,
+or locked artifacts. The Svelte page submits to `runLiveStudio`; the route layer owns
+access-code/rate-limit checks and passes private env values to the xAI adapter without exposing them
+to the browser.
 
 ## Contract/Test Driven Development
 

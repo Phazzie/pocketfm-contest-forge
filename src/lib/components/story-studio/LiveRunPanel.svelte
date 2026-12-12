@@ -46,6 +46,16 @@
 		return status.replace('-', ' ');
 	}
 
+	function statusLabel(artifact: StoryStudioArtifact) {
+		if (artifact.availability === 'not-shipped') return 'not shipped';
+		return formatStatus(artifact.status);
+	}
+
+	function statusClass(artifact: StoryStudioArtifact) {
+		if (artifact.availability === 'not-shipped') return 'not-shipped';
+		return artifact.status;
+	}
+
 	function qualityGateMessage(artifact: StoryStudioArtifact) {
 		if (artifact.issues.length > 0) {
 			return artifact.issues[0]?.message ?? artifact.summary;
@@ -119,11 +129,14 @@
 
 				<ol class="beat-list">
 					{#each run.artifacts as artifact, index (artifact.id)}
-						<li class="runway-step {artifact.status}">
+						<li class="runway-step {statusClass(artifact)}">
 							<span>{index + 1}</span>
 							<div>
 								<strong>{artifact.label}</strong>
-								<small>{formatStatus(artifact.status)}</small>
+								<small>
+									{#if artifact.wave}Wave {artifact.wave} ·
+									{/if}{statusLabel(artifact)}
+								</small>
 								<p>{artifact.summary}</p>
 							</div>
 						</li>
@@ -133,9 +146,13 @@
 
 			<section class="module-grid" aria-label="Story artifacts">
 				{#each run.artifacts as artifact (artifact.id)}
-					<article class="artifact {artifact.status}" data-artifact={artifact.id}>
+					<article
+						class="artifact {statusClass(artifact)}"
+						data-artifact={artifact.id}
+						data-availability={artifact.availability ?? 'live'}
+					>
 						<div class="module-header">
-							<span class="status-stamp {artifact.status}">{formatStatus(artifact.status)}</span>
+							<span class="status-stamp {statusClass(artifact)}">{statusLabel(artifact)}</span>
 							<h3>{artifact.label}</h3>
 						</div>
 
@@ -217,8 +234,8 @@
 				<p class="eyebrow">Quality gates</p>
 				<ul>
 					{#each run.artifacts as artifact (artifact.id)}
-						<li class={artifact.status}>
-							<span class="status-stamp {artifact.status}">{formatStatus(artifact.status)}</span>
+						<li class={statusClass(artifact)}>
+							<span class="status-stamp {statusClass(artifact)}">{statusLabel(artifact)}</span>
 							<div>
 								<strong>{artifact.label}</strong>
 								<p>{qualityGateMessage(artifact)}</p>
@@ -478,7 +495,7 @@
 	}
 
 	.beat-list {
-		grid-template-columns: repeat(5, minmax(0, 1fr));
+		grid-template-columns: repeat(auto-fit, minmax(148px, 1fr));
 	}
 
 	.runway-step {
@@ -513,6 +530,10 @@
 	.runway-step.locked > span,
 	.runway-step.stale > span {
 		background: #d89b27;
+	}
+
+	.runway-step.not-shipped > span {
+		background: #2f6fbb;
 	}
 
 	.runway-step.running > span {
@@ -573,6 +594,11 @@
 		background: rgba(242, 227, 191, 0.5);
 	}
 
+	.artifact.not-shipped {
+		border-color: rgba(47, 111, 187, 0.38);
+		background: rgba(47, 111, 187, 0.06);
+	}
+
 	.module-header {
 		display: flex;
 		gap: 10px;
@@ -615,6 +641,12 @@
 		border-color: rgba(216, 155, 39, 0.4);
 		background: rgba(216, 155, 39, 0.13);
 		color: #7b5a10;
+	}
+
+	.status-stamp.not-shipped {
+		border-color: rgba(47, 111, 187, 0.32);
+		background: rgba(47, 111, 187, 0.1);
+		color: #2f6fbb;
 	}
 
 	.status-stamp.running {

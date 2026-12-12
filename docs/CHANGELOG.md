@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- Declared the Story Studio run order. The five live modules still run as they do now. Drop-off simulator, obsession graph, ear test, and repeatable ritual show cards that say the live module is not shipped yet, and they do not generate.
 - Live smoke resolves the chosen model through `findLiveModelChoice` and, when `LIVE_AI_SMOKE_PROVIDER` is unset, accepts only the provider assigned to that model.
 - A wrong live access code now says to enter the code to run Story Studio.
 - The five-module Grok 4.7 smoke was not run from this agent. No xAI call was made, so there is no latency to record. The access code and `XAI_API_KEY` were not readable here, and GitHub refused workflow dispatch with HTTP 403.

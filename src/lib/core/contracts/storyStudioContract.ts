@@ -12,9 +12,13 @@ import type {
 
 export const storyStudioArtifactIds = [
 	'cold-open-lab',
+	'obsession-graph',
 	'binge-debt-ledger',
+	'drop-off-simulator',
+	'ear-test',
 	'cliffhanger-futures',
 	'trope-mutation-lab',
+	'repeatable-ritual',
 	'council-review'
 ] as const;
 
@@ -27,6 +31,7 @@ export type StoryStudioArtifactStatus =
 	| 'rejected'
 	| 'failed'
 	| 'stale';
+export type StoryStudioArtifactAvailability = 'live' | 'not-shipped';
 
 export type ContestFreshnessStatus = 'fresh' | 'stale' | 'unknown';
 export type ContestFreshnessSource = ContestBriefFreshnessSource;
@@ -55,6 +60,8 @@ export interface StoryStudioArtifact {
 	issues: StoryModulePlanIssue[];
 	provenance?: StoryModulePlanProvenance;
 	nextAction?: StoryStudioNextAction;
+	wave?: number;
+	availability?: StoryStudioArtifactAvailability;
 }
 
 export interface StoryStudioQualitySummary {
@@ -99,9 +106,13 @@ export type StoryStudioResponse =
 
 export const storyStudioArtifactLabels: Record<StoryStudioArtifactId, string> = {
 	'cold-open-lab': 'Cold open lab',
+	'obsession-graph': 'Obsession graph',
 	'binge-debt-ledger': 'Binge debt ledger',
+	'drop-off-simulator': 'Drop-off simulator',
+	'ear-test': 'Ear test',
 	'cliffhanger-futures': 'Cliffhanger futures',
 	'trope-mutation-lab': 'Trope mutation lab',
+	'repeatable-ritual': 'Repeatable ritual',
 	'council-review': 'Council review'
 };
 

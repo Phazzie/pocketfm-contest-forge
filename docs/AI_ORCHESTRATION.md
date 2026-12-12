@@ -222,7 +222,13 @@ them with fixture prose.
 The production action also respects the writer's selected mechanisms before spending provider calls.
 `cold-open-lab`, `binge-debt-ledger`, `cliffhanger-futures`, and `trope-mutation-lab` run only when
 their matching mechanism is selected; otherwise their artifacts remain locked and no provider request is
-made for that module. `council-review` runs only after the prior live artifacts are accepted.
+made for that module. `council-review` runs only after those four live artifacts are accepted.
+
+The run order is declared in `src/lib/core/domain/storyStudioRunPlan.ts`. The five live modules still
+run, in that plan's live order, inside one request. Obsession graph, drop-off simulator, ear test, and
+repeatable ritual are steps in the same plan and are not registered modules. Their cards stay locked
+and say the live module is not shipped yet. Selecting those buttons does not call a provider and does
+not fill the card with fixture prose. A not-shipped card does not block council review.
 
 The route uses a deployment-specific budget for the full Story Studio chain. The SvelteKit Vercel
 adapter is configured with a 300-second function max duration, while the route's xAI transport
