@@ -5,6 +5,7 @@
 ## Unreleased
 
 - A wrong live access code now says to enter the code to run Story Studio.
+- The five-module Grok 4.7 smoke was not run from this agent. No xAI call was made, so there is no latency to record. The access code and `XAI_API_KEY` were not readable here, and GitHub refused workflow dispatch with HTTP 403.
 - Live AI smoke sends `storyAiModel`. `LIVE_AI_SMOKE_MODEL` chooses it, and an unset value sends `grok-4.7`. The script checks that every accepted module reports that model, and it prints each module's latency. The manual workflow pins that run to `grok-4.7` and provider `xai`.
 - The Story Studio model menu now accepts Claude Sonnet or Claude Opus. Short names `sonnet` and `opus` resolve to `claude-sonnet-5-5` and `claude-opus-5-5`. Unknown model ids still fail closed.
 - Added a Model menu on the Story Studio form. The server allowlist picks the provider, and an unknown id fails closed.
