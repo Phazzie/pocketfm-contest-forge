@@ -3,9 +3,11 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
+import { findLiveModelChoice } from '../src/lib/core/domain/liveModelCatalog.ts';
 import {
 	assertLiveSmokeArtifacts,
 	chosenSmokeModel,
+	expectedSmokeModel,
 	isMainModule,
 	liveActionRequest,
 	liveActionUrl,
@@ -92,6 +94,31 @@ describe('live AI smoke script', () => {
 		});
 	});
 
+	it('resolves smoke model aliases the same way the server does', () => {
+		for (const submitted of ['sonnet', 'opus', 'GROK-4.7', 'Claude Sonnet', 'CLAUDE_OPUS']) {
+			expect(expectedSmokeModel(submitted)).toBe(findLiveModelChoice(submitted)?.id);
+		}
+	});
+
+	it('accepts canonical provenance when the smoke model is an alias or a different case', () => {
+		const sonnetArtifacts = requiredArtifacts('claude-sonnet-5-5', 'anthropic');
+		const grokArtifacts = requiredArtifacts('grok-4.7', 'xai');
+
+		expect(() =>
+			assertLiveSmokeArtifacts({ artifacts: sonnetArtifacts, model: 'sonnet' })
+		).not.toThrow();
+		expect(() => assertLiveSmokeArtifacts({ artifacts: sonnetArtifacts, model: 'opus' })).toThrow(
+			'Expected model claude-opus-5-5 for cold-open-lab'
+		);
+		expect(() =>
+			assertLiveSmokeArtifacts({ artifacts: grokArtifacts, model: 'GROK-4.7' })
+		).not.toThrow();
+	});
+
+	it('rejects an unsupported smoke model before comparing provenance text', () => {
+		expect(() => expectedSmokeModel('xai')).toThrow('is not a supported live model');
+	});
+
 	it('rejects a live smoke artifact from a different model', () => {
 		const artifacts = requiredArtifacts();
 		artifacts[0] = {
@@ -136,7 +163,7 @@ describe('live AI smoke script', () => {
 	});
 });
 
-function requiredArtifacts() {
+function requiredArtifacts(model = 'grok-4.7', provider = 'xai') {
 	const ids = [
 		'cold-open-lab',
 		'binge-debt-ledger',
@@ -149,8 +176,8 @@ function requiredArtifacts() {
 		id,
 		status: 'accepted',
 		provenance: {
-			provider: 'xai',
-			model: 'grok-4.7',
+			provider,
+			model,
 			promptVersion: 'test',
 			latencyMs: (index + 1) * 100
 		},

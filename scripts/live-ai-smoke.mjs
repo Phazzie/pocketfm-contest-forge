@@ -32,9 +32,10 @@ export async function run() {
 
 	const targetUrl = requiredEnv('LIVE_AI_SMOKE_URL');
 	const accessCode = process.env.LIVE_AI_SMOKE_ACCESS_CODE ?? requiredEnv('STORY_AI_ACCESS_CODE');
-	const model = chosenSmokeModel();
+	const requestedModel = chosenSmokeModel();
+	const model = expectedSmokeModel(requestedModel);
 	const provider = process.env.LIVE_AI_SMOKE_PROVIDER?.trim() || undefined;
-	const response = await fetchLiveAction(targetUrl, accessCode, { model });
+	const response = await fetchLiveAction(targetUrl, accessCode, { model: requestedModel });
 	const responseText = await response.text();
 
 	if (!response.ok) {
@@ -65,7 +66,7 @@ export async function run() {
 
 	assertLiveSmokeArtifacts({
 		artifacts: storyStudio.data.artifacts,
-		model,
+		model: requestedModel,
 		provider
 	});
 	console.log(JSON.stringify(liveSmokeSummary({ targetUrl, storyStudio, model }), null, 2));
@@ -95,10 +96,31 @@ export async function fetchLiveAction(targetUrl, accessCode, options) {
 	}
 }
 
+// Same token, alias, and id rules as findLiveModelChoice in src/lib/core/domain/liveModelCatalog.ts.
+const liveModelAliases = {
+	sonnet: 'claude-sonnet-5-5',
+	'claude-sonnet': 'claude-sonnet-5-5',
+	opus: 'claude-opus-5-5',
+	'claude-opus': 'claude-opus-5-5'
+};
+const liveModelIds = new Set(['grok-4.7', 'claude-sonnet-5-5', 'claude-opus-5-5']);
+
 export function chosenSmokeModel(env = process.env) {
 	if (env.LIVE_AI_SMOKE_MODEL === undefined) return 'grok-4.7';
 
 	return requiredNonEmptyString(env.LIVE_AI_SMOKE_MODEL, 'LIVE_AI_SMOKE_MODEL');
+}
+
+export function expectedSmokeModel(model) {
+	const submitted = requiredNonEmptyString(model, 'Model');
+	const token = submitted.toLowerCase().replace(/[\s_]+/g, '-');
+	const canonical = liveModelAliases[token] ?? token;
+
+	if (!liveModelIds.has(canonical)) {
+		throw new Error(`Model "${submitted}" is not a supported live model.`);
+	}
+
+	return canonical;
 }
 
 export function liveActionRequest(targetUrl, accessCode, options = {}) {
@@ -124,7 +146,8 @@ export function assertLiveSmokeArtifacts({ artifacts, model, provider }) {
 		throw new Error('Expected Story Studio artifacts array in live smoke result.');
 	}
 
-	const allowedProviders = allowedSmokeProviders(model, provider);
+	const expectedModel = expectedSmokeModel(model);
+	const allowedProviders = allowedSmokeProviders(expectedModel, provider);
 
 	for (const artifactId of REQUIRED_ARTIFACT_IDS) {
 		const artifact = artifacts.find((candidate) => candidate.id === artifactId);
@@ -141,9 +164,9 @@ export function assertLiveSmokeArtifacts({ artifacts, model, provider }) {
 
 		const artifactModel = artifact.provenance?.model;
 
-		if (artifactModel !== model) {
+		if (artifactModel !== expectedModel) {
 			throw new Error(
-				`Expected model ${model} for ${artifactId}, received ${artifactModel ?? 'none'}.`
+				`Expected model ${expectedModel} for ${artifactId}, received ${artifactModel ?? 'none'}.`
 			);
 		}
 

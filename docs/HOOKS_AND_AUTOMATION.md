@@ -20,6 +20,7 @@
   `RUN_LIVE_AI_SMOKE=1`, `LIVE_AI_SMOKE_URL`, and `STORY_AI_ACCESS_CODE` or
   `LIVE_AI_SMOKE_ACCESS_CODE` are present. The request sends `storyAiModel` from
   `LIVE_AI_SMOKE_MODEL`, or `grok-4.7` when that variable is unset. A blank value fails closed.
+  Aliases and case, including `sonnet`, `opus`, and `GROK-4.7`, are checked as the resolved id.
   `LIVE_AI_SMOKE_PROVIDER` still limits the accepted provider. A Grok model requires provider `xai`
   when that variable is unset.
 - `npm run hooks:install`: install `.githooks/pre-commit` and `.githooks/pre-push` into the parent repo.
