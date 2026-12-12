@@ -8,8 +8,11 @@ import {
 	XAI_API_KEY
 } from '$app/env/private';
 import { randomUUID } from 'node:crypto';
-import { fail, type Actions } from '@sveltejs/kit';
+import { fail, redirect, type Actions } from '@sveltejs/kit';
+import { authActionHttpStatus } from '#lib/core/contracts/identityContract.js';
+import type { IdentityPort } from '#lib/core/ports/identityPort.js';
 import { consumeLiveRunQuota } from '#lib/application/consumeLiveRunQuota.js';
+import { resolveLiveRunAccess } from '#lib/application/resolveLiveRunAccess.js';
 import { createInitialStoryStudioRun } from '#lib/application/createInitialStoryStudioRun.js';
 import { defaultForgeRequest } from '#lib/application/defaultForgeRequest.js';
 import { RunLiveStoryStudio } from '#lib/application/runLiveStoryStudio.js';
@@ -37,7 +40,8 @@ const LIVE_STORY_STUDIO_EXECUTOR_TIMEOUT_MS = 56_000;
 const LIVE_STORY_STUDIO_MAX_RUN_DURATION_MS = 285_000;
 const LIVE_STORY_STUDIO_MIN_REMAINING_MS = 70_000;
 
-export async function load() {
+export async function load({ locals }: { locals: App.Locals }) {
+	const identity = await locals.identity.currentIdentity();
 	const research = new InMemoryContestResearchRepository();
 	const brief = research.findById(defaultForgeRequest.contestId);
 	const initialStudioRuns = Object.fromEntries(
@@ -55,27 +59,33 @@ export async function load() {
 		briefs: research.list(),
 		mechanisms: mechanismCatalog,
 		liveModels: liveModelChoices,
-		quotaSubmissionId: randomUUID()
+		quotaSubmissionId: randomUUID(),
+		identity
 	};
 }
 
 export const actions: Actions = {
-	runLiveStudio: async ({ request, getClientAddress }) => {
+	runLiveStudio: async ({ request, getClientAddress, locals }) => {
 		const formData = await request.formData();
 		const submittedRequest = parseForgeRequest(formData);
 		const clientAddress = readClientAddress(getClientAddress);
-		const accessFailure = verifyLiveAiAccessCode({
-			configuredAccessCode: STORY_AI_ACCESS_CODE,
-			submittedAccessCode: stringValue(formData, 'accessCode'),
-			clientKey: clientAddress ?? `unaddressed-${randomUUID()}`
+		const access = resolveLiveRunAccess({
+			identity: await locals.identity.currentIdentity(),
+			clientAddress,
+			deniedAttemptKey: clientAddress ?? `unaddressed-${randomUUID()}`,
+			verifyAccessCode(clientKey) {
+				return verifyLiveAiAccessCode({
+					configuredAccessCode: STORY_AI_ACCESS_CODE,
+					submittedAccessCode: stringValue(formData, 'accessCode'),
+					clientKey
+				});
+			}
 		});
 
-		if (accessFailure) {
-			const storyStudio = storyStudioFailureFromAccessFailure(accessFailure);
-
+		if (!access.ok) {
 			return fail(
-				statusForStoryStudioFailure(storyStudio),
-				liveActionData(submittedRequest, storyStudio)
+				statusForStoryStudioFailure(access.failure),
+				liveActionData(submittedRequest, access.failure)
 			);
 		}
 
@@ -114,7 +124,7 @@ export const actions: Actions = {
 
 		const quotaFailure = await consumeLiveRunQuota({
 			openPort: () => postgresAccessQuotaFromEnv(DATABASE_URL),
-			clientKey: clientAddress,
+			clientKey: access.quotaKey,
 			idempotencyKey: stringValue(formData, 'quotaSubmissionId')
 		});
 
@@ -158,6 +168,20 @@ export const actions: Actions = {
 		}
 
 		return liveActionData(submittedRequest, storyStudio);
+	},
+	signIn: async ({ request, locals }) => authenticate(locals.identity, request, 'sign-in'),
+	signUp: async ({ request, locals }) => authenticate(locals.identity, request, 'sign-up'),
+	signOut: async ({ locals }) => {
+		const result = await locals.identity.signOut();
+
+		if (!result.success) {
+			return fail(authActionHttpStatus(result.error.code), {
+				authMessage: result.error.message,
+				authEmail: ''
+			});
+		}
+
+		redirect(303, '/');
 	}
 };
 
@@ -190,15 +214,6 @@ function validateLiveStudioRequest(
 	}
 
 	return undefined;
-}
-
-function storyStudioFailureFromAccessFailure(
-	response: Extract<ReturnType<typeof verifyLiveAiAccessCode>, { success: false }>
-): Extract<StoryStudioResponse, { success: false }> {
-	return {
-		success: false,
-		error: response.error
-	};
 }
 
 function parseForgeRequest(formData: FormData): ForgeRequest {
@@ -250,6 +265,12 @@ function statusForStoryStudioFailure(response: Extract<StoryStudioResponse, { su
 			return 403;
 		case 'ACCESS_NOT_CONFIGURED':
 			return 503;
+		case 'SIGN_IN_REQUIRED':
+			return 401;
+		case 'AUTH_UNAVAILABLE':
+			return 503;
+		case 'LOGIN_MISCONFIGURED':
+			return 503;
 		case 'QUOTA_STORE_UNAVAILABLE':
 			return 503;
 		case 'RATE_LIMITED':
@@ -283,6 +304,25 @@ function riskToleranceValue(formData: FormData, name: string): RiskTolerance {
 	}
 
 	return defaultForgeRequest.riskTolerance;
+}
+
+async function authenticate(identity: IdentityPort, request: Request, mode: 'sign-in' | 'sign-up') {
+	const formData = await request.formData();
+	const email = stringValue(formData, 'email');
+	const password = stringValue(formData, 'password');
+	const result =
+		mode === 'sign-in'
+			? await identity.signIn({ email, password })
+			: await identity.signUp({ email, password });
+
+	if (!result.success) {
+		return fail(authActionHttpStatus(result.error.code), {
+			authMessage: result.error.message,
+			authEmail: email.trim()
+		});
+	}
+
+	redirect(303, '/');
 }
 
 function readClientAddress(getClientAddress: () => string): string | undefined {

@@ -10,9 +10,8 @@
 		RiskTolerance
 	} from '#lib/core/contracts/contestForgeContract.js';
 	import type { StoryStudioResponse } from '#lib/core/contracts/storyStudioContract.js';
-	import { defaultLiveModelId } from '#lib/core/domain/liveModelCatalog.js';
 	import type { ActionData, PageData } from './$types';
-
+	import { defaultLiveModelId } from '#lib/core/domain/liveModelCatalog.js';
 	let { data, form }: { data: PageData; form?: ActionData } = $props();
 
 	const defaultRequest = defaultForgeRequest;
@@ -48,24 +47,32 @@
 		}
 	});
 
+	const submittedRequest = $derived(
+		form && 'submittedRequest' in form ? form.submittedRequest : undefined
+	);
+	const formStoryStudio = $derived(form && 'storyStudio' in form ? form.storyStudio : undefined);
+	const nextQuotaSubmissionId = $derived(
+		form && 'nextQuotaSubmissionId' in form ? form.nextQuotaSubmissionId : undefined
+	);
+	const authMessage = $derived(form && 'authMessage' in form ? form.authMessage : '');
+	const submittedAuthEmail = $derived(form && 'authEmail' in form ? form.authEmail : '');
+
 	$effect(() => {
-		if (form?.submittedRequest) {
-			syncRequest(form.submittedRequest);
+		if (submittedRequest) {
+			syncRequest(submittedRequest);
 			isLiveSubmitting = false;
 		}
 	});
 
 	const storyStudio = $derived<StoryStudioResponse | null>(
-		form?.submittedRequest && requestsMatch(request, form.submittedRequest)
-			? (form.storyStudio ?? null)
-			: null
+		submittedRequest && requestsMatch(request, submittedRequest) ? (formStoryStudio ?? null) : null
 	);
 	const selectedInitialStudioRun = $derived(
 		data.initialStudioRuns[selectedGenre] ?? data.initialStudioRun
 	);
 	const studioRun = $derived(storyStudio?.success ? storyStudio.data : selectedInitialStudioRun);
 	const studioError = $derived(storyStudio && !storyStudio.success ? storyStudio.error : null);
-	const quotaSubmissionId = $derived(form?.nextQuotaSubmissionId ?? data.quotaSubmissionId);
+	const quotaSubmissionId = $derived(nextQuotaSubmissionId ?? data.quotaSubmissionId);
 
 	function markLiveSubmit() {
 		isLiveSubmitting = true;
@@ -104,6 +111,9 @@
 			bind:selectedModel
 			bind:liveAccessCode
 			{quotaSubmissionId}
+			identity={data.identity}
+			{authMessage}
+			{submittedAuthEmail}
 			{isLiveSubmitting}
 			onSubmit={markLiveSubmit}
 		/>

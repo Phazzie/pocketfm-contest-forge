@@ -23,6 +23,12 @@ export const variables = defineEnvVars({
 	STORY_AI_REASONING_EFFORT: {
 		schema: optionalString
 	},
+	SUPABASE_ANON_KEY: {
+		schema: optionalString
+	},
+	SUPABASE_URL: {
+		schema: optionalString
+	},
 	XAI_API_KEY: {
 		schema: optionalString
 	}

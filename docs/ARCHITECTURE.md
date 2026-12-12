@@ -42,8 +42,14 @@ diagnostics and repair policy from leaking into fixture/demo module implementati
 through `LiveModuleExecutor` in the order declared by `src/lib/core/domain/storyStudioRunPlan.ts`.
 That plan also places four unshipped steps beside the chain. Those steps return locked cards and do
 not call a provider. The use case returns a `StoryStudioResponse` with accepted, failed, rejected,
-or locked artifacts. The Svelte page submits to `runLiveStudio`. The route checks the access
-code, then asks `consumeLiveRunQuota` to charge one unit through `AccessQuotaPort` before it
+or locked artifacts. The Svelte page submits to `runLiveStudio`. The route asks `IdentityPort` who is signed in.
+`src/lib/adapters/auth/supabaseAuthGateway.ts` is the only module that imports Supabase Auth. When
+`SUPABASE_URL` and `SUPABASE_ANON_KEY` are both unset, the port reports login as unconfigured, the
+route keeps the access-code check, and the quota key stays the client address. When both are set,
+a live run requires the signed-in user id and passes that id to `consumeLiveRunQuota`. A missing
+session, a half-set configuration, or an auth outage fails closed and does not use the address.
+Story-run tables are not part of this slice, and the auth adapter does not call Supabase storage.
+The route then asks `consumeLiveRunQuota` to charge one unit through `AccessQuotaPort` before it
 constructs a provider. The Postgres adapter is the only code that speaks SQL. An in-memory double
 implements the same port for tests. A missing `DATABASE_URL` leaves the port unset, so the live
 action returns unavailable and the home page still renders the locked studio. Private env values

@@ -130,7 +130,7 @@ Purpose: edit the writer's input without taking over the screen.
 Rules:
 
 - Group fields into collapsible sections: Story, Contest, Runtime.
-- Keep the live access code near the Grok action, not buried.
+- Keep the live access code near the run action, not buried. When sign-in is configured, the account controls replace that code in the same rail: email, password, sign in, create account, and sign out. The access code stays when sign-in is not configured.
 - Show validation inline and preserve user input on failure.
 
 ### Cold Open Board

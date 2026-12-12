@@ -35,21 +35,24 @@ Live provider variables:
 - `STORY_AI_MODEL` is required for Anthropic when the form does not choose a model. Use `claude-sonnet-5-5`, `claude-opus-5-5`, `sonnet`, or `opus`. The adapter does not invent a model id.
 - `STORY_AI_ACCESS_CODE`
 - `DATABASE_URL` for the three-runs-per-hour quota. Use an ordinary Postgres connection string, including a Neon or Supabase Postgres URL. Leave it unset in CI. The home page still loads, and starting a live run returns unavailable until the URL is set. A remote URL uses TLS. A localhost URL may connect without TLS. The quota statement times out after 5 seconds. The app does not create a hosted database project.
+- `SUPABASE_URL` and `SUPABASE_ANON_KEY`, both set, turn on sign-in. Leave both unset to keep the access code and the client-address quota key. Setting only one fails a live run closed. The anon key stays server-side. The app does not create a hosted Supabase project, does not call Supabase storage, and does not create story-run tables.
 
-Do not expose provider credentials through `PUBLIC_` variables.
+Do not expose provider credentials or the Supabase anon key through `PUBLIC_` variables.
 
 The selected adapter calls its provider from server-side code and returns raw model text plus
 provider diagnostics. xAI posts to `https://api.x.ai/v1/responses`. Anthropic posts to
 `https://api.anthropic.com/v1/messages`. Client components must not import provider creation helpers
 or read private env values.
 
-`STORY_AI_ACCESS_CODE` is enforced before paid provider calls. Without it, the live Story Studio
-action returns an unavailable state and does not call a model. A matching code is compared in
-constant time. The three-runs-per-hour quota is one row per client in `access_quota_buckets`. The
-count increments in the same statement that checks the limit. The adapter creates that table on
-first use when the database role can run `CREATE TABLE`. If `DATABASE_URL` is missing, or the
-statement fails, the action returns unavailable and does not call a model. Failed access-code
-attempts are still limited in process memory. This is not login and not durable auth.
+When sign-in is not configured, `STORY_AI_ACCESS_CODE` is enforced before paid provider calls.
+Without it, the live Story Studio action returns an unavailable state and does not call a model. A
+matching code is compared in constant time. The three-runs-per-hour quota is one row per client in
+`access_quota_buckets`. The count increments in the same statement that checks the limit. The
+adapter creates that table on first use when the database role can run `CREATE TABLE`. If
+`DATABASE_URL` is missing, or the statement fails, the action returns unavailable and does not call
+a model. Failed access-code attempts are still limited in process memory. When sign-in is
+configured, the same quota row is keyed by the signed-in user id, and a live run does not use the
+client address.
 
 The full `runLiveStudio` action can make up to five sequential provider calls when all live
 mechanisms are selected. Route code therefore uses a 55-second xAI transport timeout and a
