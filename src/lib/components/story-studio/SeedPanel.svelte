@@ -76,11 +76,16 @@
 
 	{#if identity.status === 'signed-in'}
 		<form method="POST" action="?/signOut" class="account-form">
+			{@render studioDraftFields()}
+			{#if authMessage}
+				<p class="account-alert" role="alert">{authMessage}</p>
+			{/if}
 			<p class="account-status">Signed in{identity.email ? ` as ${identity.email}` : ''}.</p>
 			<button type="submit">Sign out</button>
 		</form>
 	{:else if identity.status === 'signed-out'}
 		<form method="POST" action="?/signIn" class="account-form">
+			{@render studioDraftFields()}
 			{#if authMessage}
 				<p class="account-alert" role="alert">{authMessage}</p>
 			{/if}
@@ -116,6 +121,23 @@
 	{:else if identity.status === 'unavailable'}
 		<p class="account-alert" role="status">{identityMessages.authUnavailable}</p>
 	{/if}
+
+	{#snippet studioDraftFields()}
+		<input type="hidden" name="workingTitle" value={workingTitle} />
+		<input type="hidden" name="protagonistName" value={protagonistName} />
+		<input type="hidden" name="logline" value={logline} />
+		<input type="hidden" name="emotionalPromise" value={emotionalPromise} />
+		<input type="hidden" name="tabooLever" value={tabooLever} />
+		<input type="hidden" name="contestId" value={selectedGenre} />
+		<input type="hidden" name="riskTolerance" value={riskLevel} />
+		{#each selectedMechanisms as mechanism (mechanism)}
+			<input type="hidden" name="selectedMechanisms" value={mechanism} />
+		{/each}
+		<input type="hidden" name="storyAiModel" value={selectedModel} />
+		<input type="hidden" name="episodeCountTarget" value={episodeCountTarget} />
+		<input type="hidden" name="minutesPerEpisode" value={minutesPerEpisode} />
+		<input type="hidden" name="accessCode" value={liveAccessCode} />
+	{/snippet}
 
 	<form method="POST" action="?/runLiveStudio" onsubmit={onSubmit}>
 		<input type="hidden" name="quotaSubmissionId" value={quotaSubmissionId} />

@@ -14,6 +14,11 @@ describe('live studio quota wiring', () => {
 			const data = await load({
 				locals: {
 					identity: createRequestIdentity({})
+				},
+				cookies: {
+					get: () => undefined,
+					set: () => undefined,
+					delete: () => undefined
 				}
 			});
 
@@ -60,6 +65,26 @@ describe('live studio quota wiring', () => {
 		expect(actionSource).toMatch(/case 'SIGN_IN_REQUIRED':\s*return 401;/);
 		expect(actionSource).toMatch(/case 'AUTH_UNAVAILABLE':\s*return 503;/);
 		expect(actionSource).toMatch(/case 'LOGIN_MISCONFIGURED':\s*return 503;/);
+		expect(actionSource).toContain('rememberStudioDraft(cookies, studioDraft)');
+		expect(actionSource).toContain('rememberStudioDraft(event.cookies, studioDraft)');
+		expect(actionSource).toContain('studioDraft');
+
+		const panel = readFileSync(
+			new URL('../lib/components/story-studio/SeedPanel.svelte', import.meta.url),
+			'utf8'
+		);
+		const signedIn = panel.slice(
+			panel.indexOf("identity.status === 'signed-in'"),
+			panel.indexOf("identity.status === 'signed-out'")
+		);
+		expect(signedIn).toContain('studioDraftFields');
+		expect(signedIn).toContain('authMessage');
+		expect(signedIn).toContain('role="alert"');
+		const signedOut = panel.slice(
+			panel.indexOf("identity.status === 'signed-out'"),
+			panel.indexOf("identity.status === 'misconfigured'")
+		);
+		expect(signedOut).toContain('studioDraftFields');
 		expect(actionSource).toContain('nextQuotaSubmissionId');
 		expect(quotaAt).toBeGreaterThan(-1);
 		expect(providerAt).toBeGreaterThan(quotaAt);

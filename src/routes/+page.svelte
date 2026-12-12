@@ -1,8 +1,10 @@
 <script lang="ts">
+	import { untrack } from 'svelte';
 	import LiveRunPanel from '#lib/components/story-studio/LiveRunPanel.svelte';
 	import SeedPanel from '#lib/components/story-studio/SeedPanel.svelte';
 	import { defaultForgeRequest } from '#lib/application/defaultForgeRequest.js';
 	import { requestsMatch } from '#lib/application/forgeRequestEquality.js';
+	import type { StudioDraft } from '#lib/application/studioDraft.js';
 	import type {
 		ContestGenre,
 		ForgeRequest,
@@ -14,7 +16,8 @@
 	import { defaultLiveModelId } from '#lib/core/domain/liveModelCatalog.js';
 	let { data, form }: { data: PageData; form?: ActionData } = $props();
 
-	const defaultRequest = defaultForgeRequest;
+	const restoredDraft = untrack(() => data.studioDraft);
+	const defaultRequest = restoredDraft?.request ?? defaultForgeRequest;
 	let selectedGenre = $state<ContestGenre>(defaultRequest.contestId);
 	let workingTitle = $state(defaultRequest.seed.workingTitle);
 	let protagonistName = $state(defaultRequest.seed.protagonistName);
@@ -25,8 +28,8 @@
 	let minutesPerEpisode = $state(defaultRequest.seed.minutesPerEpisode);
 	let riskLevel = $state<number>(defaultRequest.riskTolerance);
 	let selectedMechanisms = $state<MechanismId[]>([...defaultRequest.selectedMechanisms]);
-	let selectedModel = $state(defaultLiveModelId);
-	let liveAccessCode = $state('');
+	let selectedModel = $state(restoredDraft?.storyAiModel ?? defaultLiveModelId);
+	let liveAccessCode = $state(restoredDraft?.accessCode ?? '');
 	let isLiveSubmitting = $state(false);
 
 	const request = $derived<ForgeRequest>({
@@ -56,9 +59,13 @@
 	);
 	const authMessage = $derived(form && 'authMessage' in form ? form.authMessage : '');
 	const submittedAuthEmail = $derived(form && 'authEmail' in form ? form.authEmail : '');
+	const formStudioDraft = $derived(form && 'studioDraft' in form ? form.studioDraft : undefined);
 
 	$effect(() => {
-		if (submittedRequest) {
+		if (formStudioDraft) {
+			syncDraft(formStudioDraft);
+			isLiveSubmitting = false;
+		} else if (submittedRequest) {
 			syncRequest(submittedRequest);
 			isLiveSubmitting = false;
 		}
@@ -76,6 +83,12 @@
 
 	function markLiveSubmit() {
 		isLiveSubmitting = true;
+	}
+
+	function syncDraft(draft: StudioDraft) {
+		syncRequest(draft.request);
+		selectedModel = draft.storyAiModel;
+		liveAccessCode = draft.accessCode;
 	}
 
 	function syncRequest(nextRequest: ForgeRequest) {

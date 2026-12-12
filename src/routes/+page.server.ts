@@ -10,21 +10,22 @@ import {
 import { randomUUID } from 'node:crypto';
 import { fail, redirect, type Actions } from '@sveltejs/kit';
 import { authActionHttpStatus } from '#lib/core/contracts/identityContract.js';
-import type { IdentityPort } from '#lib/core/ports/identityPort.js';
 import { consumeLiveRunQuota } from '#lib/application/consumeLiveRunQuota.js';
 import { resolveLiveRunAccess } from '#lib/application/resolveLiveRunAccess.js';
+import {
+	readStudioDraft,
+	rememberStudioDraft,
+	takeStudioDraft,
+	type StudioDraftCookies
+} from '#lib/application/studioDraft.js';
 import { createInitialStoryStudioRun } from '#lib/application/createInitialStoryStudioRun.js';
 import { defaultForgeRequest } from '#lib/application/defaultForgeRequest.js';
 import { RunLiveStoryStudio } from '#lib/application/runLiveStoryStudio.js';
 import { createStoryModuleProviderFromEnv } from '#lib/adapters/ai/storyModuleProviderFactory.js';
 import { postgresAccessQuotaFromEnv } from '#lib/adapters/persistence/postgresAccessQuota.js';
 import { InMemoryContestResearchRepository } from '#lib/adapters/research/inMemoryContestResearchRepository.js';
-import type { ForgeRequest, RiskTolerance } from '#lib/core/contracts/contestForgeContract.js';
-import {
-	isContestGenre,
-	isMechanismId,
-	validateForgeRequest
-} from '#lib/core/contracts/contestForgeContract.js';
+import type { ForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
+import { validateForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
 import type { StoryStudioResponse } from '#lib/core/contracts/storyStudioContract.js';
 import {
 	defaultLiveModelId,
@@ -40,8 +41,15 @@ const LIVE_STORY_STUDIO_EXECUTOR_TIMEOUT_MS = 56_000;
 const LIVE_STORY_STUDIO_MAX_RUN_DURATION_MS = 285_000;
 const LIVE_STORY_STUDIO_MIN_REMAINING_MS = 70_000;
 
-export async function load({ locals }: { locals: App.Locals }) {
+export async function load({
+	locals,
+	cookies
+}: {
+	locals: App.Locals;
+	cookies: StudioDraftCookies;
+}) {
 	const identity = await locals.identity.currentIdentity();
+	const studioDraft = takeStudioDraft(cookies);
 	const research = new InMemoryContestResearchRepository();
 	const brief = research.findById(defaultForgeRequest.contestId);
 	const initialStudioRuns = Object.fromEntries(
@@ -60,7 +68,8 @@ export async function load({ locals }: { locals: App.Locals }) {
 		mechanisms: mechanismCatalog,
 		liveModels: liveModelChoices,
 		quotaSubmissionId: randomUUID(),
-		identity
+		identity,
+		studioDraft
 	};
 }
 
@@ -169,15 +178,19 @@ export const actions: Actions = {
 
 		return liveActionData(submittedRequest, storyStudio);
 	},
-	signIn: async ({ request, locals }) => authenticate(locals.identity, request, 'sign-in'),
-	signUp: async ({ request, locals }) => authenticate(locals.identity, request, 'sign-up'),
-	signOut: async ({ locals }) => {
+	signIn: async (event) => authenticate(event, 'sign-in'),
+	signUp: async (event) => authenticate(event, 'sign-up'),
+	signOut: async ({ locals, request, cookies }) => {
+		const formData = await request.formData();
+		const studioDraft = readStudioDraft(formData);
 		const result = await locals.identity.signOut();
+		rememberStudioDraft(cookies, studioDraft);
 
 		if (!result.success) {
 			return fail(authActionHttpStatus(result.error.code), {
 				authMessage: result.error.message,
-				authEmail: ''
+				authEmail: '',
+				studioDraft
 			});
 		}
 
@@ -217,46 +230,7 @@ function validateLiveStudioRequest(
 }
 
 function parseForgeRequest(formData: FormData): ForgeRequest {
-	const contestIdValue = stringValue(formData, 'contestId');
-	const contestId = isContestGenre(contestIdValue) ? contestIdValue : defaultForgeRequest.contestId;
-	const selectedMechanisms = formData
-		.getAll('selectedMechanisms')
-		.map((value) => String(value))
-		.filter(isMechanismId);
-
-	return {
-		...defaultForgeRequest,
-		contestId,
-		riskTolerance: riskToleranceValue(formData, 'riskTolerance'),
-		selectedMechanisms,
-		seed: {
-			...defaultForgeRequest.seed,
-			workingTitle: stringValue(formData, 'workingTitle', defaultForgeRequest.seed.workingTitle),
-			protagonistName: stringValue(
-				formData,
-				'protagonistName',
-				defaultForgeRequest.seed.protagonistName
-			),
-			logline: stringValue(formData, 'logline', defaultForgeRequest.seed.logline),
-			genre: contestId,
-			emotionalPromise: stringValue(
-				formData,
-				'emotionalPromise',
-				defaultForgeRequest.seed.emotionalPromise
-			),
-			tabooLever: stringValue(formData, 'tabooLever', defaultForgeRequest.seed.tabooLever),
-			episodeCountTarget: numberValue(
-				formData,
-				'episodeCountTarget',
-				defaultForgeRequest.seed.episodeCountTarget
-			),
-			minutesPerEpisode: numberValue(
-				formData,
-				'minutesPerEpisode',
-				defaultForgeRequest.seed.minutesPerEpisode
-			)
-		}
-	};
+	return readStudioDraft(formData).request;
 }
 
 function statusForStoryStudioFailure(response: Extract<StoryStudioResponse, { success: false }>) {
@@ -291,34 +265,25 @@ function stringValue(formData: FormData, name: string, fallback = ''): string {
 	return typeof value === 'string' ? value : fallback;
 }
 
-function numberValue(formData: FormData, name: string, fallback: number): number {
-	const parsed = Number(stringValue(formData, name));
-	return Number.isFinite(parsed) ? parsed : fallback;
-}
-
-function riskToleranceValue(formData: FormData, name: string): RiskTolerance {
-	const parsed = Math.round(numberValue(formData, name, defaultForgeRequest.riskTolerance));
-
-	if (parsed === 1 || parsed === 2 || parsed === 3 || parsed === 4 || parsed === 5) {
-		return parsed;
-	}
-
-	return defaultForgeRequest.riskTolerance;
-}
-
-async function authenticate(identity: IdentityPort, request: Request, mode: 'sign-in' | 'sign-up') {
-	const formData = await request.formData();
+async function authenticate(
+	event: { locals: App.Locals; request: Request; cookies: StudioDraftCookies },
+	mode: 'sign-in' | 'sign-up'
+) {
+	const formData = await event.request.formData();
+	const studioDraft = readStudioDraft(formData);
 	const email = stringValue(formData, 'email');
 	const password = stringValue(formData, 'password');
 	const result =
 		mode === 'sign-in'
-			? await identity.signIn({ email, password })
-			: await identity.signUp({ email, password });
+			? await event.locals.identity.signIn({ email, password })
+			: await event.locals.identity.signUp({ email, password });
+	rememberStudioDraft(event.cookies, studioDraft);
 
 	if (!result.success) {
 		return fail(authActionHttpStatus(result.error.code), {
 			authMessage: result.error.message,
-			authEmail: email.trim()
+			authEmail: email.trim(),
+			studioDraft
 		});
 	}
 
