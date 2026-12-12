@@ -34,6 +34,7 @@ Live provider variables:
 - `ANTHROPIC_API_KEY` when the provider is Anthropic
 - `STORY_AI_MODEL` is required for Anthropic when the form does not choose a model. Use `claude-sonnet-5-5`, `claude-opus-5-5`, `sonnet`, or `opus`. The adapter does not invent a model id.
 - `STORY_AI_ACCESS_CODE`
+- `DATABASE_URL` for the three-runs-per-hour quota. Use an ordinary Postgres connection string, including a Neon or Supabase Postgres URL. Leave it unset in CI. The home page still loads, and starting a live run returns unavailable until the URL is set. The app does not create a hosted database project.
 
 Do not expose provider credentials through `PUBLIC_` variables.
 
@@ -43,8 +44,12 @@ provider diagnostics. xAI posts to `https://api.x.ai/v1/responses`. Anthropic po
 or read private env values.
 
 `STORY_AI_ACCESS_CODE` is enforced before paid provider calls. Without it, the live Story Studio
-action returns an unavailable state and does not call xAI. The current per-client limiter is
-in-memory and intended only for MVP demo protection; it is not durable auth.
+action returns an unavailable state and does not call a model. A matching code is compared in
+constant time. The three-runs-per-hour quota is one row per client in `access_quota_buckets`. The
+count increments in the same statement that checks the limit. The adapter creates that table on
+first use when the database role can run `CREATE TABLE`. If `DATABASE_URL` is missing, or the
+statement fails, the action returns unavailable and does not call a model. Failed access-code
+attempts are still limited in process memory. This is not login and not durable auth.
 
 The full `runLiveStudio` action can make up to five sequential provider calls when all live
 mechanisms are selected. Route code therefore uses a 55-second xAI transport timeout and a

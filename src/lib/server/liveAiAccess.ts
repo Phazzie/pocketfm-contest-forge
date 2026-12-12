@@ -1,19 +1,11 @@
 // Created: 2026-05-28 05:47
 
 import type { LiveColdOpenResponse } from '#lib/core/contracts/contestForgeContract.js';
+import { accessCodesMatch } from '#lib/core/domain/accessCode.js';
 
 export interface LiveAiAccessConfig {
 	configuredAccessCode?: string | undefined;
 	submittedAccessCode?: string | undefined;
-	clientKey: string;
-	nowMs?: number | undefined;
-	limit?: {
-		maxRequests: number;
-		windowMs: number;
-	};
-}
-
-export interface LiveAiQuotaConfig {
 	clientKey: string;
 	nowMs?: number | undefined;
 	limit?: {
@@ -29,10 +21,6 @@ interface RateBucket {
 	count: number;
 }
 
-const defaultLimit = {
-	maxRequests: 3,
-	windowMs: 60 * 60 * 1000
-};
 const deniedAccessLimit = {
 	maxRequests: 10,
 	windowMs: 15 * 60 * 1000
@@ -41,19 +29,11 @@ const maxTrackedClientsBeforePrune = 1000;
 
 const buckets = new Map<string, RateBucket>();
 
-export function authorizeLiveAiAccess(config: LiveAiAccessConfig): LiveAiAccessFailure | undefined {
-	const accessFailure = verifyLiveAiAccessCode(config);
-
-	if (accessFailure) return accessFailure;
-
-	return consumeLiveAiQuota(config);
-}
-
 export function verifyLiveAiAccessCode(
 	config: LiveAiAccessConfig
 ): LiveAiAccessFailure | undefined {
 	const configuredAccessCode = normalize(config.configuredAccessCode);
-	const submittedAccessCode = normalize(config.submittedAccessCode);
+	const submittedAccessCode = normalize(config.submittedAccessCode) ?? '';
 	const nowMs = config.nowMs ?? Date.now();
 
 	pruneExpiredBuckets(nowMs, Math.max(config.limit?.windowMs ?? 0, deniedAccessLimit.windowMs));
@@ -65,7 +45,7 @@ export function verifyLiveAiAccessCode(
 		);
 	}
 
-	if (!submittedAccessCode || submittedAccessCode !== configuredAccessCode) {
+	if (!accessCodesMatch(configuredAccessCode, submittedAccessCode)) {
 		const failedAttemptLimit = consumeBucket(
 			`denied:${config.clientKey}`,
 			nowMs,
@@ -80,20 +60,6 @@ export function verifyLiveAiAccessCode(
 	}
 
 	return undefined;
-}
-
-export function consumeLiveAiQuota(config: LiveAiQuotaConfig): LiveAiAccessFailure | undefined {
-	const limit = config.limit ?? defaultLimit;
-	const nowMs = config.nowMs ?? Date.now();
-
-	pruneExpiredBuckets(nowMs, limit.windowMs);
-
-	return consumeBucket(
-		`quota:${config.clientKey}`,
-		nowMs,
-		limit,
-		'Live AI request limit reached for this demo window.'
-	);
 }
 
 export function resetLiveAiAccessBuckets(): void {
@@ -120,7 +86,10 @@ function nextBucket(clientKey: string, nowMs: number, windowMs: number): RateBuc
 function consumeBucket(
 	clientKey: string,
 	nowMs: number,
-	limit: NonNullable<LiveAiQuotaConfig['limit']>,
+	limit: {
+		maxRequests: number;
+		windowMs: number;
+	},
 	message: string
 ): LiveAiAccessFailure | undefined {
 	const bucket = nextBucket(clientKey, nowMs, limit.windowMs);

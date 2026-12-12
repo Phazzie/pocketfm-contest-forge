@@ -42,9 +42,12 @@ diagnostics and repair policy from leaking into fixture/demo module implementati
 through `LiveModuleExecutor` in the order declared by `src/lib/core/domain/storyStudioRunPlan.ts`.
 That plan also places four unshipped steps beside the chain. Those steps return locked cards and do
 not call a provider. The use case returns a `StoryStudioResponse` with accepted, failed, rejected,
-or locked artifacts. The Svelte page submits to `runLiveStudio`; the route layer owns
-access-code/rate-limit checks and passes private env values to the xAI adapter without exposing them
-to the browser.
+or locked artifacts. The Svelte page submits to `runLiveStudio`. The route checks the access
+code, then asks `consumeLiveRunQuota` to charge one unit through `AccessQuotaPort` before it
+constructs a provider. The Postgres adapter is the only code that speaks SQL. An in-memory double
+implements the same port for tests. A missing `DATABASE_URL` leaves the port unset, so the live
+action returns unavailable and the home page still renders the locked studio. Private env values
+are passed to the provider adapter without exposing them to the browser.
 
 ## Contract/Test Driven Development
 

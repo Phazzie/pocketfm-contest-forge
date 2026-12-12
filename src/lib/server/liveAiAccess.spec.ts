@@ -1,9 +1,8 @@
 // Created: 2026-05-28 05:59
 
+import { readFileSync } from 'node:fs';
 import { beforeEach, describe, expect, it } from 'vitest';
 import {
-	authorizeLiveAiAccess,
-	consumeLiveAiQuota,
 	liveAiAccessBucketCount,
 	resetLiveAiAccessBuckets,
 	verifyLiveAiAccessCode
@@ -15,7 +14,7 @@ describe('live AI access gate', () => {
 	});
 
 	it('fails closed when the deployment has no configured access code', () => {
-		const result = authorizeLiveAiAccess({
+		const result = verifyLiveAiAccessCode({
 			clientKey: 'local',
 			submittedAccessCode: 'demo'
 		});
@@ -25,7 +24,7 @@ describe('live AI access gate', () => {
 	});
 
 	it('rejects missing or incorrect submitted access codes', () => {
-		const result = authorizeLiveAiAccess({
+		const result = verifyLiveAiAccessCode({
 			clientKey: 'local',
 			configuredAccessCode: 'demo',
 			submittedAccessCode: 'wrong'
@@ -36,39 +35,43 @@ describe('live AI access gate', () => {
 		expect(result?.error.message).toBe('Enter the live AI access code to run Story Studio.');
 	});
 
-	it('allows matching access codes and tracks requests per client window', () => {
-		const result = authorizeLiveAiAccess({
+	it('rejects a wrong code of a different length and a blank submission', () => {
+		const shortCode = verifyLiveAiAccessCode({
+			clientKey: 'local',
+			configuredAccessCode: 'studio-key',
+			submittedAccessCode: 'x',
+			nowMs: 1_000
+		});
+		const blankCode = verifyLiveAiAccessCode({
+			clientKey: 'other',
+			configuredAccessCode: 'studio-key',
+			submittedAccessCode: '   ',
+			nowMs: 1_000
+		});
+
+		expect(shortCode?.error.code).toBe('ACCESS_DENIED');
+		expect(blankCode?.error.code).toBe('ACCESS_DENIED');
+	});
+
+	it('allows a matching access code, including surrounding whitespace, without charging a bucket', () => {
+		const result = verifyLiveAiAccessCode({
 			clientKey: 'local',
 			configuredAccessCode: 'demo',
-			submittedAccessCode: 'demo',
-			nowMs: 1000,
-			limit: {
-				maxRequests: 2,
-				windowMs: 60_000
-			}
+			submittedAccessCode: '  demo  ',
+			nowMs: 1_000
 		});
 
 		expect(result).toBeUndefined();
+		expect(liveAiAccessBucketCount()).toBe(0);
 	});
 
-	it('does not consume paid-call quota while only checking a valid access code', () => {
-		const accessResult = verifyLiveAiAccessCode({
-			clientKey: 'local',
-			configuredAccessCode: 'demo',
-			submittedAccessCode: 'demo',
-			nowMs: 1000
-		});
+	it('compares submitted codes through the constant-time helper', () => {
+		const source = readFileSync(new URL('./liveAiAccess.ts', import.meta.url), 'utf8');
 
-		expect(accessResult).toBeUndefined();
-		expect(liveAiAccessBucketCount()).toBe(0);
-
-		expect(
-			consumeLiveAiQuota({
-				clientKey: 'local',
-				nowMs: 1000
-			})
-		).toBeUndefined();
-		expect(liveAiAccessBucketCount()).toBe(1);
+		expect(source).toContain('accessCodesMatch');
+		expect(source).not.toContain('!submittedAccessCode');
+		expect(source).not.toContain('submittedAccessCode !==');
+		expect(source).not.toContain('!== configuredAccessCode');
 	});
 
 	it('rate limits repeated failed access-code attempts', () => {
@@ -96,77 +99,23 @@ describe('live AI access gate', () => {
 		expect(result?.error.retryAfterSeconds).toBe(900);
 	});
 
-	it('rate limits after the configured number of accepted requests', () => {
-		const config = {
-			clientKey: 'local',
-			configuredAccessCode: 'demo',
-			submittedAccessCode: 'demo',
-			nowMs: 1000,
-			limit: {
-				maxRequests: 1,
-				windowMs: 60_000
-			}
-		};
-
-		expect(authorizeLiveAiAccess(config)).toBeUndefined();
-		const result = authorizeLiveAiAccess(config);
-
-		expect(result?.success).toBe(false);
-		expect(result?.error.code).toBe('RATE_LIMITED');
-		expect(result?.error.retryAfterSeconds).toBe(60);
-	});
-
-	it('starts a new bucket after the rate window expires', () => {
-		const limit = {
-			maxRequests: 1,
-			windowMs: 60_000
-		};
-
-		expect(
-			authorizeLiveAiAccess({
-				clientKey: 'local',
-				configuredAccessCode: 'demo',
-				submittedAccessCode: 'demo',
-				nowMs: 1000,
-				limit
-			})
-		).toBeUndefined();
-
-		const result = authorizeLiveAiAccess({
-			clientKey: 'local',
-			configuredAccessCode: 'demo',
-			submittedAccessCode: 'demo',
-			nowMs: 61_000,
-			limit
-		});
-
-		expect(result).toBeUndefined();
-	});
-
-	it('prunes expired buckets when tracked clients exceed the demo threshold', () => {
-		const limit = {
-			maxRequests: 1,
-			windowMs: 60_000
-		};
-
+	it('prunes expired denied-attempt buckets when tracked clients exceed the demo threshold', () => {
 		for (let index = 0; index < 1001; index += 1) {
-			authorizeLiveAiAccess({
+			verifyLiveAiAccessCode({
 				clientKey: `client-${index}`,
 				configuredAccessCode: 'demo',
-				submittedAccessCode: 'demo',
-				nowMs: 1000,
-				limit
+				submittedAccessCode: 'wrong',
+				nowMs: 1000
 			});
 		}
 
 		expect(liveAiAccessBucketCount()).toBe(1001);
 
-		authorizeLiveAiAccess({
+		verifyLiveAiAccessCode({
 			clientKey: 'fresh-client',
 			configuredAccessCode: 'demo',
-			submittedAccessCode: 'demo',
-			nowMs: 61_000,
-			limit
+			submittedAccessCode: 'wrong',
+			nowMs: 1000 + 15 * 60 * 1000
 		});
 
 		expect(liveAiAccessBucketCount()).toBe(1);

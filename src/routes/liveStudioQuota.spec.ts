@@ -1,0 +1,46 @@
+// Created: 2026-12-12
+
+import { readFileSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import { load } from './+page.server';
+
+describe('live studio quota wiring', () => {
+	it('loads the locked studio without a database url', async () => {
+		const previous = process.env.DATABASE_URL;
+		delete process.env.DATABASE_URL;
+
+		try {
+			const data = await load();
+
+			expect(data.initialStudioRun.artifacts.length).toBeGreaterThan(0);
+			expect(
+				data.initialStudioRun.artifacts.every((artifact) => artifact.status === 'locked')
+			).toBe(true);
+			expect(data.briefs.length).toBeGreaterThan(0);
+		} finally {
+			if (previous === undefined) delete process.env.DATABASE_URL;
+			else process.env.DATABASE_URL = previous;
+		}
+	});
+
+	it('keeps the home page off the quota database and fails a live start closed before the provider', () => {
+		const source = readFileSync(new URL('./+page.server.ts', import.meta.url), 'utf8');
+		const loadSource = source.slice(
+			source.indexOf('export async function load'),
+			source.indexOf('export const actions')
+		);
+		const actionSource = source.slice(source.indexOf('runLiveStudio'));
+		const quotaAt = actionSource.indexOf('consumeLiveRunQuota');
+		const providerAt = actionSource.indexOf('createStoryModuleProviderFromEnv');
+
+		expect(loadSource).not.toContain('DATABASE_URL');
+		expect(loadSource).not.toContain('postgres');
+		expect(loadSource).not.toContain('consumeLiveRunQuota');
+		expect(actionSource).toContain('postgresAccessQuotaFromEnv');
+		expect(actionSource).not.toContain('InMemoryAccessQuota');
+		expect(quotaAt).toBeGreaterThan(-1);
+		expect(providerAt).toBeGreaterThan(quotaAt);
+		expect(actionSource).toContain('if (quotaFailure)');
+		expect(actionSource).toMatch(/case 'QUOTA_STORE_UNAVAILABLE':\s*return 503;/);
+	});
+});
