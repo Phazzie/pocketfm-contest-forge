@@ -69,12 +69,14 @@ Before merging deployment changes:
 6. After `XAI_API_KEY` and `STORY_AI_ACCESS_CODE` are set in Vercel, run:
 
 ```sh
-RUN_LIVE_AI_SMOKE=1 LIVE_AI_SMOKE_URL=https://your-preview-or-production-url.vercel.app LIVE_AI_SMOKE_ACCESS_CODE=<your-access-code> npm run ai:smoke
+RUN_LIVE_AI_SMOKE=1 LIVE_AI_SMOKE_URL=https://your-preview-or-production-url.vercel.app LIVE_AI_SMOKE_ACCESS_CODE=<your-access-code> LIVE_AI_SMOKE_MODEL=grok-4.7 npm run ai:smoke
 ```
 
-The smoke submits the server-side `runLiveStudio` action, expects accepted `live-ai` Story Studio
-artifacts from provider `xai`, and fails if the action falls back to fixture output or returns a
-provider/schema/prose rejection.
+The smoke submits the server-side `runLiveStudio` action with `storyAiModel`. An unset
+`LIVE_AI_SMOKE_MODEL` sends `grok-4.7`. The script expects accepted `live-ai` Story Studio
+artifacts from provider `xai` on that model, prints each module latency, and fails if the action
+falls back to fixture output, returns a different model, or returns a provider/schema/prose
+rejection.
 
 The same proof can be run from GitHub after adding the repository secret
 `LIVE_AI_SMOKE_ACCESS_CODE`. Open the `Live AI Smoke` workflow, choose "Run workflow", and provide

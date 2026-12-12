@@ -4,6 +4,8 @@
 
 ## Unreleased
 
+- A wrong live access code now says to enter the code to run Story Studio.
+- Live AI smoke sends `storyAiModel`. `LIVE_AI_SMOKE_MODEL` chooses it, and an unset value sends `grok-4.7`. The script checks that every accepted module reports that model, and it prints each module's latency. The manual workflow pins that run to `grok-4.7` and provider `xai`.
 - The Story Studio model menu now accepts Claude Sonnet or Claude Opus. Short names `sonnet` and `opus` resolve to `claude-sonnet-5-5` and `claude-opus-5-5`. Unknown model ids still fail closed.
 - Added a Model menu on the Story Studio form. The server allowlist picks the provider, and an unknown id fails closed.
 - Pinned the `tar` override to 8.0.5 so `npm audit --audit-level=moderate` stays green after new node-tar advisories.

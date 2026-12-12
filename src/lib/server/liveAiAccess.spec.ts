@@ -33,6 +33,7 @@ describe('live AI access gate', () => {
 
 		expect(result?.success).toBe(false);
 		expect(result?.error.code).toBe('ACCESS_DENIED');
+		expect(result?.error.message).toBe('Enter the live AI access code to run Story Studio.');
 	});
 
 	it('allows matching access codes and tracks requests per client window', () => {

@@ -25,14 +25,16 @@ if (isMainModule()) {
 export async function run() {
 	if (process.env.RUN_LIVE_AI_SMOKE !== '1') {
 		console.log(
-			'SKIP: Set RUN_LIVE_AI_SMOKE=1, LIVE_AI_SMOKE_URL, and STORY_AI_ACCESS_CODE or LIVE_AI_SMOKE_ACCESS_CODE.'
+			'SKIP: Set RUN_LIVE_AI_SMOKE=1, LIVE_AI_SMOKE_URL, and STORY_AI_ACCESS_CODE or LIVE_AI_SMOKE_ACCESS_CODE. LIVE_AI_SMOKE_MODEL defaults to grok-4.7.'
 		);
 		return;
 	}
 
 	const targetUrl = requiredEnv('LIVE_AI_SMOKE_URL');
 	const accessCode = process.env.LIVE_AI_SMOKE_ACCESS_CODE ?? requiredEnv('STORY_AI_ACCESS_CODE');
-	const response = await fetchLiveAction(targetUrl, accessCode);
+	const model = chosenSmokeModel();
+	const provider = process.env.LIVE_AI_SMOKE_PROVIDER?.trim() || undefined;
+	const response = await fetchLiveAction(targetUrl, accessCode, { model });
 	const responseText = await response.text();
 
 	if (!response.ok) {
@@ -55,84 +57,25 @@ export async function run() {
 		throw new Error(`Live AI smoke did not return success: ${failureMessage(storyStudio)}`);
 	}
 
-	const { artifacts, generationMode, qualitySummary } = storyStudio.data;
-
-	if (generationMode !== 'live-ai') {
-		throw new Error(`Expected live-ai generation mode, received ${generationMode}.`);
+	if (storyStudio.data?.generationMode !== 'live-ai') {
+		throw new Error(
+			`Expected live-ai generation mode, received ${storyStudio.data?.generationMode}.`
+		);
 	}
 
-	if (!Array.isArray(artifacts)) {
-		throw new Error('Expected Story Studio artifacts array in live smoke result.');
-	}
-
-	for (const artifactId of REQUIRED_ARTIFACT_IDS) {
-		const artifact = artifacts.find((candidate) => candidate.id === artifactId);
-
-		if (!artifact) {
-			throw new Error(`Expected Story Studio artifact ${artifactId} in live smoke result.`);
-		}
-
-		if (artifact.status !== 'accepted') {
-			throw new Error(
-				`Expected accepted ${artifactId}, received ${artifact.status}: ${issueMessages(artifact.result)}`
-			);
-		}
-
-		const provider = artifact.provenance?.provider;
-		const expectedProvider = process.env.LIVE_AI_SMOKE_PROVIDER;
-		const allowedProviders = expectedProvider ? [expectedProvider] : ['xai', 'anthropic'];
-
-		if (!provider || !allowedProviders.includes(provider)) {
-			throw new Error(
-				`Expected ${allowedProviders.join(' or ')} provider for ${artifactId}, received ${provider ?? 'none'}.`
-			);
-		}
-	}
-
-	const coldOpenArtifact = artifacts.find((artifact) => artifact.id === 'cold-open-lab');
-	const coldOpenOutput = coldOpenArtifact?.result?.output;
-
-	if (!coldOpenArtifact?.provenance) {
-		throw new Error('Expected cold-open artifact provenance in live smoke result.');
-	}
-
-	if (
-		!coldOpenOutput ||
-		!Array.isArray(coldOpenOutput.variants) ||
-		coldOpenOutput.variants.length < 3
-	) {
-		throw new Error('Expected at least three accepted cold-open variants.');
-	}
-
-	console.log(
-		JSON.stringify(
-			{
-				url: targetUrl,
-				generationMode,
-				acceptedArtifacts: qualitySummary.accepted,
-				failedArtifacts: qualitySummary.failed,
-				lockedArtifacts: qualitySummary.locked,
-				provider: coldOpenArtifact.provenance.provider,
-				model: coldOpenArtifact.provenance.model,
-				promptVersion: coldOpenArtifact.provenance.promptVersion,
-				latencyMs: artifacts.reduce(
-					(total, artifact) => total + (artifact.provenance?.latencyMs ?? 0),
-					0
-				),
-				variantCount: coldOpenOutput.variants.length,
-				winnerId: coldOpenOutput.winnerId
-			},
-			null,
-			2
-		)
-	);
+	assertLiveSmokeArtifacts({
+		artifacts: storyStudio.data.artifacts,
+		model,
+		provider
+	});
+	console.log(JSON.stringify(liveSmokeSummary({ targetUrl, storyStudio, model }), null, 2));
 }
 
-export async function fetchLiveAction(targetUrl, accessCode) {
+export async function fetchLiveAction(targetUrl, accessCode, options) {
 	const controller = new AbortController();
 	const timeout = setTimeout(() => controller.abort(), SMOKE_REQUEST_TIMEOUT_MS);
 	timeout.unref?.();
-	const request = liveActionRequest(targetUrl, accessCode);
+	const request = liveActionRequest(targetUrl, accessCode, options);
 
 	try {
 		return await fetch(request.url, {
@@ -152,7 +95,13 @@ export async function fetchLiveAction(targetUrl, accessCode) {
 	}
 }
 
-export function liveActionRequest(targetUrl, accessCode) {
+export function chosenSmokeModel(env = process.env) {
+	if (env.LIVE_AI_SMOKE_MODEL === undefined) return 'grok-4.7';
+
+	return requiredNonEmptyString(env.LIVE_AI_SMOKE_MODEL, 'LIVE_AI_SMOKE_MODEL');
+}
+
+export function liveActionRequest(targetUrl, accessCode, options = {}) {
 	const normalizedAccessCode = requiredNonEmptyString(accessCode, 'Access code');
 	const url = liveActionUrl(targetUrl);
 
@@ -165,8 +114,90 @@ export function liveActionRequest(targetUrl, accessCode) {
 				Origin: url.origin,
 				'x-sveltekit-action': 'true'
 			},
-			body: defaultLiveActionBody(normalizedAccessCode)
+			body: defaultLiveActionBody(normalizedAccessCode, options.model)
 		}
+	};
+}
+
+export function assertLiveSmokeArtifacts({ artifacts, model, provider }) {
+	if (!Array.isArray(artifacts)) {
+		throw new Error('Expected Story Studio artifacts array in live smoke result.');
+	}
+
+	const allowedProviders = allowedSmokeProviders(model, provider);
+
+	for (const artifactId of REQUIRED_ARTIFACT_IDS) {
+		const artifact = artifacts.find((candidate) => candidate.id === artifactId);
+
+		if (!artifact) {
+			throw new Error(`Expected Story Studio artifact ${artifactId} in live smoke result.`);
+		}
+
+		if (artifact.status !== 'accepted') {
+			throw new Error(
+				`Expected accepted ${artifactId}, received ${artifact.status}: ${issueMessages(artifact.result)} (model ${artifact.provenance?.model ?? 'none'}, latencyMs ${artifact.provenance?.latencyMs ?? 'none'})`
+			);
+		}
+
+		const artifactModel = artifact.provenance?.model;
+
+		if (artifactModel !== model) {
+			throw new Error(
+				`Expected model ${model} for ${artifactId}, received ${artifactModel ?? 'none'}.`
+			);
+		}
+
+		const artifactProvider = artifact.provenance?.provider;
+
+		if (!artifactProvider || !allowedProviders.includes(artifactProvider)) {
+			throw new Error(
+				`Expected ${allowedProviders.join(' or ')} provider for ${artifactId}, received ${artifactProvider ?? 'none'}.`
+			);
+		}
+	}
+
+	const coldOpenArtifact = artifacts.find((artifact) => artifact.id === 'cold-open-lab');
+	const coldOpenOutput = coldOpenArtifact?.result?.output;
+
+	if (!coldOpenArtifact?.provenance) {
+		throw new Error('Expected cold-open artifact provenance in live smoke result.');
+	}
+
+	if (
+		!coldOpenOutput ||
+		!Array.isArray(coldOpenOutput.variants) ||
+		coldOpenOutput.variants.length < 3
+	) {
+		throw new Error('Expected at least three accepted cold-open variants.');
+	}
+}
+
+export function liveSmokeSummary({ targetUrl, storyStudio, model }) {
+	const { artifacts, generationMode, qualitySummary } = storyStudio.data;
+	const coldOpenArtifact = artifacts.find((artifact) => artifact.id === 'cold-open-lab');
+	const coldOpenOutput = coldOpenArtifact?.result?.output;
+
+	return {
+		url: targetUrl,
+		generationMode,
+		acceptedArtifacts: qualitySummary.accepted,
+		failedArtifacts: qualitySummary.failed,
+		lockedArtifacts: qualitySummary.locked,
+		provider: coldOpenArtifact.provenance.provider,
+		model,
+		promptVersion: coldOpenArtifact.provenance.promptVersion,
+		latencyMs: artifacts.reduce(
+			(total, artifact) => total + (artifact.provenance?.latencyMs ?? 0),
+			0
+		),
+		artifactLatencyMs: Object.fromEntries(
+			REQUIRED_ARTIFACT_IDS.map((artifactId) => {
+				const artifact = artifacts.find((candidate) => candidate.id === artifactId);
+				return [artifactId, artifact?.provenance?.latencyMs ?? null];
+			})
+		),
+		variantCount: coldOpenOutput.variants.length,
+		winnerId: coldOpenOutput.winnerId
 	};
 }
 
@@ -176,7 +207,18 @@ export function liveActionUrl(value) {
 	return new URL('?/runLiveStudio', normalized);
 }
 
-function defaultLiveActionBody(accessCode) {
+function allowedSmokeProviders(model, provider) {
+	const explicit = typeof provider === 'string' ? provider.trim() : '';
+
+	if (explicit) return [explicit];
+	if (typeof model === 'string' && (model === 'grok-4.7' || model.startsWith('grok-'))) {
+		return ['xai'];
+	}
+
+	return ['xai', 'anthropic'];
+}
+
+function defaultLiveActionBody(accessCode, model) {
 	const body = new URLSearchParams({
 		accessCode,
 		contestId: 'medieval-fantasy',
@@ -202,6 +244,10 @@ function defaultLiveActionBody(accessCode) {
 		'serial-dna'
 	]) {
 		body.append('selectedMechanisms', mechanism);
+	}
+
+	if (model !== undefined) {
+		body.set('storyAiModel', requiredNonEmptyString(model, 'Model'));
 	}
 
 	return body;

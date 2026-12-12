@@ -3,7 +3,14 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { isMainModule, liveActionRequest, liveActionUrl } from './live-ai-smoke.mjs';
+import {
+	assertLiveSmokeArtifacts,
+	chosenSmokeModel,
+	isMainModule,
+	liveActionRequest,
+	liveActionUrl,
+	liveSmokeSummary
+} from './live-ai-smoke.mjs';
 
 describe('live AI smoke script', () => {
 	it('builds the SvelteKit action URL from the deployed target', () => {
@@ -25,6 +32,76 @@ describe('live AI smoke script', () => {
 		});
 		expect(body).toBeInstanceOf(URLSearchParams);
 		expect(body.get('accessCode')).toBe('demo-code');
+		expect(body.get('storyAiModel')).toBeNull();
+	});
+
+	it('sends the chosen model as storyAiModel', () => {
+		const request = liveActionRequest('https://pocketfm-contest-forge.vercel.app', 'demo-code', {
+			model: 'grok-4.7'
+		});
+
+		expect(request.init.body.get('storyAiModel')).toBe('grok-4.7');
+	});
+
+	it('rejects a blank chosen model before building the request body', () => {
+		expect(() =>
+			liveActionRequest('https://pocketfm-contest-forge.vercel.app', 'demo-code', { model: ' ' })
+		).toThrow('Model must be a non-empty string.');
+	});
+
+	it('defaults the live smoke model to grok-4.7', () => {
+		expect(chosenSmokeModel({})).toBe('grok-4.7');
+		expect(chosenSmokeModel({ LIVE_AI_SMOKE_MODEL: ' grok-4.7 ' })).toBe('grok-4.7');
+	});
+
+	it('rejects a blank LIVE_AI_SMOKE_MODEL instead of guessing', () => {
+		expect(() => chosenSmokeModel({ LIVE_AI_SMOKE_MODEL: ' ' })).toThrow(
+			'LIVE_AI_SMOKE_MODEL must be a non-empty string.'
+		);
+	});
+
+	it('requires the chosen model and records each module latency', () => {
+		const artifacts = requiredArtifacts();
+		const storyStudio = {
+			data: {
+				artifacts,
+				generationMode: 'live-ai',
+				qualitySummary: { accepted: 5, failed: 0, locked: 0 }
+			}
+		};
+
+		expect(() =>
+			assertLiveSmokeArtifacts({
+				artifacts,
+				model: 'grok-4.7'
+			})
+		).not.toThrow();
+		expect(
+			liveSmokeSummary({ targetUrl: 'https://example.test', storyStudio, model: 'grok-4.7' })
+		).toMatchObject({
+			model: 'grok-4.7',
+			provider: 'xai',
+			latencyMs: 1500,
+			artifactLatencyMs: {
+				'cold-open-lab': 100,
+				'binge-debt-ledger': 200,
+				'cliffhanger-futures': 300,
+				'trope-mutation-lab': 400,
+				'council-review': 500
+			}
+		});
+	});
+
+	it('rejects a live smoke artifact from a different model', () => {
+		const artifacts = requiredArtifacts();
+		artifacts[0] = {
+			...artifacts[0],
+			provenance: { ...artifacts[0].provenance, model: 'claude-sonnet-5-5', provider: 'anthropic' }
+		};
+
+		expect(() => assertLiveSmokeArtifacts({ artifacts, model: 'grok-4.7' })).toThrow(
+			'Expected model grok-4.7 for cold-open-lab'
+		);
 	});
 
 	it('rejects empty target URLs before building the action URL', () => {
@@ -58,3 +135,25 @@ describe('live AI smoke script', () => {
 		);
 	});
 });
+
+function requiredArtifacts() {
+	const ids = [
+		'cold-open-lab',
+		'binge-debt-ledger',
+		'cliffhanger-futures',
+		'trope-mutation-lab',
+		'council-review'
+	];
+
+	return ids.map((id, index) => ({
+		id,
+		status: 'accepted',
+		provenance: {
+			provider: 'xai',
+			model: 'grok-4.7',
+			promptVersion: 'test',
+			latencyMs: (index + 1) * 100
+		},
+		result: id === 'cold-open-lab' ? { output: { variants: [{}, {}, {}], winnerId: 'winner' } } : {}
+	}));
+}

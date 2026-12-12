@@ -56,4 +56,6 @@ jobs:
           RUN_LIVE_AI_SMOKE: '1'
           LIVE_AI_SMOKE_URL: ${{ inputs.live_ai_smoke_url }}
           LIVE_AI_SMOKE_ACCESS_CODE: ${{ secrets.LIVE_AI_SMOKE_ACCESS_CODE }}
+          LIVE_AI_SMOKE_MODEL: grok-4.7
+          LIVE_AI_SMOKE_PROVIDER: xai
         run: npm run ai:smoke
