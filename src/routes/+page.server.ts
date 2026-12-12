@@ -114,7 +114,7 @@ export const actions: Actions = {
 		}
 
 		const quotaFailure = await consumeLiveRunQuota({
-			port: postgresAccessQuotaFromEnv(DATABASE_URL),
+			openPort: () => postgresAccessQuotaFromEnv(DATABASE_URL),
 			clientKey
 		});
 

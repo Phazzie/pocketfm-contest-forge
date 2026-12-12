@@ -10,22 +10,24 @@ import type { AccessQuotaPort } from '#lib/core/ports/accessQuotaPort.js';
 type LiveRunQuotaFailure = Extract<StoryStudioResponse, { success: false }>;
 
 export async function consumeLiveRunQuota(options: {
-	port: AccessQuotaPort | undefined;
+	openPort: () => AccessQuotaPort | undefined;
 	clientKey: string;
 	nowMs?: number;
 	limit?: AccessQuotaLimit;
 }): Promise<LiveRunQuotaFailure | undefined> {
-	if (!options.port) {
-		return quotaStoreUnavailable(
-			'Live Story Studio is unavailable until the quota database is configured.'
-		);
-	}
-
 	const limit = options.limit ?? defaultLiveRunQuota;
 	const nowMs = options.nowMs ?? Date.now();
 
 	try {
-		const decision = await options.port.consume({
+		const port = options.openPort();
+
+		if (!port) {
+			return quotaStoreUnavailable(
+				'Live Story Studio is unavailable until the quota database is configured.'
+			);
+		}
+
+		const decision = await port.consume({
 			clientKey: options.clientKey,
 			nowMs,
 			maxRequests: limit.maxRequests,

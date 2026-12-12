@@ -30,6 +30,7 @@ constant time. After this slice, `npm run verify` passes without a live database
 - 2026-12-12: `charge_accepted` is stored on that row so the same statement can report the decision. The port does not expose the column.
 - 2026-12-12: The client is `postgres` with `max: 1` and `prepare: false`, so a Neon or Supabase pooler URL can run the statement. The adapter does not call Supabase Auth or Supabase storage APIs.
 - 2026-12-12: A missing `DATABASE_URL` is an unset port. The application returns `QUOTA_STORE_UNAVAILABLE`. The route does not fall back to the in-memory double.
+- 2026-12-12: The route opens the Postgres client inside `consumeLiveRunQuota`. A connection string the client rejects returns the same unreachable-database failure and keeps the submitted story.
 - 2026-12-12: The table is created on first use only when Postgres reports `42P01`. Tests never open a connection.
 - 2026-12-12: Access codes are compared as SHA-256 digests with `timingSafeEqual`, so a short wrong code and a long wrong code take the same comparison.
 
@@ -78,7 +79,7 @@ The quota table columns are `client_key`, `window_started_at_ms`, `request_count
 ## Interfaces and Dependencies
 
 - `AccessQuotaPort.consume` takes a client key, `nowMs`, `maxRequests`, and `windowMs`, and returns allowed or limited.
-- `consumeLiveRunQuota` accepts `port: AccessQuotaPort | undefined`. Undefined and thrown errors become `QUOTA_STORE_UNAVAILABLE`.
-- `postgresAccessQuotaFromEnv` returns undefined for a blank URL and otherwise returns the cached Postgres adapter.
+- `consumeLiveRunQuota` opens the port inside its failure boundary. A blank URL is unavailable because the database is not configured. A throw while opening the port, including a connection string the client rejects, and a consume that throws, are unavailable because the database could not be reached. The route keeps `submittedRequest` on that failure.
+- `postgresAccessQuotaFromEnv` returns undefined for a blank URL and otherwise returns the cached Postgres adapter. It can throw while constructing the client. The caller opens it inside `consumeLiveRunQuota`.
 - `InMemoryAccessQuota` is the test double. The route does not construct it.
 - New dependency: the `postgres` package. No Supabase client and no new hosted project.

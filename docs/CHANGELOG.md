@@ -4,6 +4,7 @@
 
 ## Unreleased
 
+- A malformed `DATABASE_URL` is handled with the same quota-unavailable response as a database the app cannot reach. The submitted story stays on the form instead of an unhandled 500.
 - The three-runs-per-hour live quota now lives in ordinary Postgres behind `AccessQuotaPort`. Only the Postgres adapter speaks SQL. Tests stand in with an in-memory double and do not open a database. Access codes are compared with SHA-256 digests and `timingSafeEqual`. If `DATABASE_URL` is unset, the home page still loads the locked studio, and starting a live run returns unavailable without calling a model. Failed access-code attempts stay in a per-process limiter. This slice does not add login or create a hosted database.
 - Declared the Story Studio run order. The five live modules still run as they do now. Drop-off simulator, obsession graph, ear test, and repeatable ritual show cards that say the live module is not shipped yet, and they do not generate.
 - Live smoke resolves the chosen model through `findLiveModelChoice` and, when `LIVE_AI_SMOKE_PROVIDER` is unset, accepts only the provider assigned to that model.

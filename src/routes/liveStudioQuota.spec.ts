@@ -36,7 +36,11 @@ describe('live studio quota wiring', () => {
 		expect(loadSource).not.toContain('DATABASE_URL');
 		expect(loadSource).not.toContain('postgres');
 		expect(loadSource).not.toContain('consumeLiveRunQuota');
-		expect(actionSource).toContain('postgresAccessQuotaFromEnv');
+		expect(actionSource).toMatch(
+			/openPort:\s*\(\)\s*=>\s*postgresAccessQuotaFromEnv\(DATABASE_URL\)/
+		);
+		expect(actionSource).toContain('storyStudio: quotaFailure');
+		expect(actionSource).toContain('submittedRequest');
 		expect(actionSource).not.toContain('InMemoryAccessQuota');
 		expect(quotaAt).toBeGreaterThan(-1);
 		expect(providerAt).toBeGreaterThan(quotaAt);

@@ -216,9 +216,10 @@ not call Anthropic and does not prove prose quality.
 `runLiveStudio` form action. It passes private env values into the provider selected by
 `STORY_AI_PROVIDER` on the server, authorizes the request with `STORY_AI_ACCESS_CODE`, and charges
 the three-runs-per-hour quota through `AccessQuotaPort` before any provider call. The route wires
-that port to ordinary Postgres when `DATABASE_URL` is set. When the URL is missing, or the quota
-statement cannot be completed, the action returns `QUOTA_STORE_UNAVAILABLE` and does not call a
-model. The access code comparison uses a fixed-length SHA-256 digest and `timingSafeEqual`. Failed
+that port to ordinary Postgres when `DATABASE_URL` is set. The action returns
+`QUOTA_STORE_UNAVAILABLE` and does not call a model when the URL is missing, when the client rejects
+the connection string while it is constructed, or when the quota statement cannot be completed.
+Construction runs inside that same failure boundary, so the submitted story stays on the form. The access code comparison uses a fixed-length SHA-256 digest and `timingSafeEqual`. Failed
 access-code attempts still use a per-process limiter. The action returns a `StoryStudioResponse`
 for the UI to render. Provider failures remain visible as failed or locked story artifacts; the
 action does not replace them with fixture prose.

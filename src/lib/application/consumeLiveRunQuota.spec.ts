@@ -3,13 +3,14 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { InMemoryAccessQuota } from '#lib/adapters/persistence/inMemoryAccessQuota.js';
+import { postgresAccessQuotaFromEnv } from '#lib/adapters/persistence/postgresAccessQuota.js';
 import type { AccessQuotaPort } from '#lib/core/ports/accessQuotaPort.js';
 import { consumeLiveRunQuota } from './consumeLiveRunQuota';
 
 describe('consume live run quota', () => {
 	it('returns unavailable and does not call a port when the database is not configured', async () => {
 		const result = await consumeLiveRunQuota({
-			port: undefined,
+			openPort: () => undefined,
 			clientKey: 'local',
 			nowMs: 1_000
 		});
@@ -31,7 +32,44 @@ describe('consume live run quota', () => {
 		};
 
 		const result = await consumeLiveRunQuota({
-			port,
+			openPort: () => port,
+			clientKey: 'local',
+			nowMs: 1_000
+		});
+
+		expect(result).toEqual({
+			success: false,
+			error: {
+				code: 'QUOTA_STORE_UNAVAILABLE',
+				message: 'Live Story Studio is unavailable because the quota database could not be reached.'
+			}
+		});
+	});
+
+	it('returns that same failure when opening the quota adapter throws', async () => {
+		const result = await consumeLiveRunQuota({
+			openPort() {
+				throw new Error('could not match 3 port numbers to 2 hosts');
+			},
+			clientKey: 'local',
+			nowMs: 1_000
+		});
+
+		expect(result).toEqual({
+			success: false,
+			error: {
+				code: 'QUOTA_STORE_UNAVAILABLE',
+				message: 'Live Story Studio is unavailable because the quota database could not be reached.'
+			}
+		});
+	});
+
+	it('treats a connection string the Postgres client rejects as an unreachable quota store', async () => {
+		const result = await consumeLiveRunQuota({
+			openPort: () =>
+				postgresAccessQuotaFromEnv(
+					'postgres://db.example,backup.example/forge?port=5432,5433,5434'
+				),
 			clientKey: 'local',
 			nowMs: 1_000
 		});
@@ -51,7 +89,7 @@ describe('consume live run quota', () => {
 		for (let attempt = 0; attempt < 3; attempt += 1) {
 			expect(
 				await consumeLiveRunQuota({
-					port,
+					openPort: () => port,
 					clientKey: 'local',
 					nowMs: 1_000
 				})
@@ -59,7 +97,7 @@ describe('consume live run quota', () => {
 		}
 
 		const blocked = await consumeLiveRunQuota({
-			port,
+			openPort: () => port,
 			clientKey: 'local',
 			nowMs: 1_000
 		});
@@ -88,7 +126,7 @@ describe('consume live run quota', () => {
 		};
 
 		const result = await consumeLiveRunQuota({
-			port,
+			openPort: () => port,
 			clientKey: 'writer',
 			nowMs: 5_000,
 			limit: { maxRequests: 1, windowMs: 60_000 }
