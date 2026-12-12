@@ -11,7 +11,7 @@ export type LiveModelId = LiveModelChoice['id'];
 
 export const defaultLiveModelId: LiveModelId = 'grok-4.7';
 
-const liveModelAliases: Record<string, LiveModelId> = {
+export const liveModelAliases: Record<string, LiveModelId> = {
 	sonnet: 'claude-sonnet-5-5',
 	'claude-sonnet': 'claude-sonnet-5-5',
 	opus: 'claude-opus-5-5',

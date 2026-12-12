@@ -3,7 +3,11 @@
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { describe, expect, it } from 'vitest';
-import { findLiveModelChoice } from '../src/lib/core/domain/liveModelCatalog.ts';
+import {
+	findLiveModelChoice,
+	liveModelAliases,
+	liveModelChoices
+} from '../src/lib/core/domain/liveModelCatalog.ts';
 import {
 	assertLiveSmokeArtifacts,
 	chosenSmokeModel,
@@ -94,10 +98,33 @@ describe('live AI smoke script', () => {
 		});
 	});
 
-	it('resolves smoke model aliases the same way the server does', () => {
-		for (const submitted of ['sonnet', 'opus', 'GROK-4.7', 'Claude Sonnet', 'CLAUDE_OPUS']) {
-			expect(expectedSmokeModel(submitted)).toBe(findLiveModelChoice(submitted)?.id);
+	it('resolves every catalog choice and alias the same way the server does', () => {
+		for (const choice of liveModelChoices) {
+			expect(expectedSmokeModel(choice.id)).toBe(choice.id);
+			expect(findLiveModelChoice(choice.id)?.provider).toBe(choice.provider);
 		}
+
+		for (const alias of Object.keys(liveModelAliases)) {
+			const choice = findLiveModelChoice(alias);
+
+			expect(choice).toBeDefined();
+			expect(expectedSmokeModel(alias)).toBe(choice?.id);
+			expect(expectedSmokeModel(alias.toUpperCase())).toBe(choice?.id);
+			expect(expectedSmokeModel(alias.replaceAll('-', '_'))).toBe(choice?.id);
+			expect(expectedSmokeModel(alias.replaceAll('-', ' '))).toBe(choice?.id);
+		}
+	});
+
+	it('requires the catalog provider when no smoke provider override is set', () => {
+		const claudeReportedAsXai = requiredArtifacts('claude-sonnet-5-5', 'xai');
+		const grokReportedAsAnthropic = requiredArtifacts('grok-4.7', 'anthropic');
+
+		expect(() =>
+			assertLiveSmokeArtifacts({ artifacts: claudeReportedAsXai, model: 'sonnet' })
+		).toThrow('Expected anthropic provider for cold-open-lab');
+		expect(() =>
+			assertLiveSmokeArtifacts({ artifacts: grokReportedAsAnthropic, model: 'grok-4.7' })
+		).toThrow('Expected xai provider for cold-open-lab');
 	});
 
 	it('accepts canonical provenance when the smoke model is an alias or a different case', () => {

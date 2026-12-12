@@ -3,6 +3,7 @@
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parse as parseDevalue } from 'devalue';
+import { findLiveModelChoice } from '../src/lib/core/domain/liveModelCatalog.ts';
 
 const SMOKE_REQUEST_TIMEOUT_MS = 720_000;
 const REQUIRED_ARTIFACT_IDS = [
@@ -96,15 +97,6 @@ export async function fetchLiveAction(targetUrl, accessCode, options) {
 	}
 }
 
-// Same token, alias, and id rules as findLiveModelChoice in src/lib/core/domain/liveModelCatalog.ts.
-const liveModelAliases = {
-	sonnet: 'claude-sonnet-5-5',
-	'claude-sonnet': 'claude-sonnet-5-5',
-	opus: 'claude-opus-5-5',
-	'claude-opus': 'claude-opus-5-5'
-};
-const liveModelIds = new Set(['grok-4.7', 'claude-sonnet-5-5', 'claude-opus-5-5']);
-
 export function chosenSmokeModel(env = process.env) {
 	if (env.LIVE_AI_SMOKE_MODEL === undefined) return 'grok-4.7';
 
@@ -113,14 +105,13 @@ export function chosenSmokeModel(env = process.env) {
 
 export function expectedSmokeModel(model) {
 	const submitted = requiredNonEmptyString(model, 'Model');
-	const token = submitted.toLowerCase().replace(/[\s_]+/g, '-');
-	const canonical = liveModelAliases[token] ?? token;
+	const choice = findLiveModelChoice(submitted);
 
-	if (!liveModelIds.has(canonical)) {
+	if (!choice) {
 		throw new Error(`Model "${submitted}" is not a supported live model.`);
 	}
 
-	return canonical;
+	return choice.id;
 }
 
 export function liveActionRequest(targetUrl, accessCode, options = {}) {
@@ -234,11 +225,14 @@ function allowedSmokeProviders(model, provider) {
 	const explicit = typeof provider === 'string' ? provider.trim() : '';
 
 	if (explicit) return [explicit];
-	if (typeof model === 'string' && (model === 'grok-4.7' || model.startsWith('grok-'))) {
-		return ['xai'];
+
+	const choice = findLiveModelChoice(model);
+
+	if (!choice) {
+		throw new Error(`Model "${model}" is not a supported live model.`);
 	}
 
-	return ['xai', 'anthropic'];
+	return [choice.provider];
 }
 
 function defaultLiveActionBody(accessCode, model) {
