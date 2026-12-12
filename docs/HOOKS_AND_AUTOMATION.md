@@ -18,7 +18,11 @@
 - `npm run guard:docs-drift`: fail when code changes are not paired with expected docs updates.
 - `npm run ai:smoke`: opt-in live AI smoke against a deployed or local URL. Skips unless
   `RUN_LIVE_AI_SMOKE=1`, `LIVE_AI_SMOKE_URL`, and `STORY_AI_ACCESS_CODE` or
-  `LIVE_AI_SMOKE_ACCESS_CODE` are present.
+  `LIVE_AI_SMOKE_ACCESS_CODE` are present. The request sends `storyAiModel` from
+  `LIVE_AI_SMOKE_MODEL`, or `grok-4.7` when that variable is unset. A blank value fails closed.
+  The script resolves the chosen value with `findLiveModelChoice`. When
+  `LIVE_AI_SMOKE_PROVIDER` is unset, every accepted module must report the provider assigned to
+  that model.
 - `npm run hooks:install`: install `.githooks/pre-commit` and `.githooks/pre-push` into the parent repo.
 
 ## Recommended Git Hooks
@@ -70,9 +74,10 @@ Manual deployed live AI smoke:
 - Required GitHub secret: `LIVE_AI_SMOKE_ACCESS_CODE`
 - Behavior: installs dependencies, runs `npm run guard:no-live-fallback`, then runs
   `RUN_LIVE_AI_SMOKE=1 npm run ai:smoke` against the supplied URL.
-- Expected result: accepted `live-ai` Story Studio artifacts from provider `xai`; fixture fallback,
-  provider rejection, schema rejection, prose rejection, locked artifacts, or missing access-code
-  secret fails the job.
+- Expected result: accepted `live-ai` Story Studio artifacts from provider `xai` and model
+  `grok-4.7`. The workflow sets `LIVE_AI_SMOKE_MODEL=grok-4.7` and `LIVE_AI_SMOKE_PROVIDER=xai`.
+  Fixture fallback, provider rejection, schema rejection, prose rejection, locked artifacts, a
+  different model, or a missing access-code secret fails the job.
 
 ## Future Scripts
 

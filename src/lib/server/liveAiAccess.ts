@@ -75,7 +75,7 @@ export function verifyLiveAiAccessCode(
 
 		return (
 			failedAttemptLimit ??
-			liveAiAccessFailure('ACCESS_DENIED', 'Enter the live AI access code to run Grok.')
+			liveAiAccessFailure('ACCESS_DENIED', 'Enter the live AI access code to run Story Studio.')
 		);
 	}
 
