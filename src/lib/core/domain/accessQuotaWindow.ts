@@ -7,6 +7,7 @@ import type {
 
 export interface QuotaBucket {
 	windowStartedAtMs: number;
+	windowMs: number;
 	requestCount: number;
 }
 
@@ -22,13 +23,16 @@ export function consumeQuotaBucket(
 	existing: QuotaBucket | undefined,
 	request: AccessQuotaConsumeRequest
 ): { bucket: QuotaBucket; decision: AccessQuotaDecision } {
-	const openWindow = !existing || request.nowMs - existing.windowStartedAtMs >= request.windowMs;
+	const futureStart = existing !== undefined && existing.windowStartedAtMs > request.nowMs;
+	const openWindow =
+		!existing || futureStart || request.nowMs - existing.windowStartedAtMs >= request.windowMs;
 	const windowStartedAtMs = !existing || openWindow ? request.nowMs : existing.windowStartedAtMs;
+	const windowMs = !existing || openWindow ? request.windowMs : existing.windowMs;
 	const requestCount = !existing || openWindow ? 0 : existing.requestCount;
 
 	if (requestCount >= request.maxRequests) {
 		return {
-			bucket: { windowStartedAtMs, requestCount },
+			bucket: { windowStartedAtMs, windowMs, requestCount },
 			decision: {
 				status: 'limited',
 				requestCount,
@@ -45,7 +49,7 @@ export function consumeQuotaBucket(
 	const chargedCount = requestCount + 1;
 
 	return {
-		bucket: { windowStartedAtMs, requestCount: chargedCount },
+		bucket: { windowStartedAtMs, windowMs, requestCount: chargedCount },
 		decision: {
 			status: 'allowed',
 			requestCount: chargedCount,

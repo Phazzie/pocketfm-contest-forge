@@ -17,6 +17,7 @@ describe('live studio quota wiring', () => {
 				data.initialStudioRun.artifacts.every((artifact) => artifact.status === 'locked')
 			).toBe(true);
 			expect(data.briefs.length).toBeGreaterThan(0);
+			expect(data.quotaSubmissionId.length).toBeGreaterThan(0);
 		} finally {
 			if (previous === undefined) delete process.env.DATABASE_URL;
 			else process.env.DATABASE_URL = previous;
@@ -39,9 +40,12 @@ describe('live studio quota wiring', () => {
 		expect(actionSource).toMatch(
 			/openPort:\s*\(\)\s*=>\s*postgresAccessQuotaFromEnv\(DATABASE_URL\)/
 		);
-		expect(actionSource).toContain('storyStudio: quotaFailure');
+		expect(actionSource).toContain('liveActionData(submittedRequest, quotaFailure)');
 		expect(actionSource).toContain('submittedRequest');
 		expect(actionSource).not.toContain('InMemoryAccessQuota');
+		expect(actionSource).not.toContain('unknown-client');
+		expect(actionSource).toContain('quotaSubmissionId');
+		expect(actionSource).toContain('nextQuotaSubmissionId');
 		expect(quotaAt).toBeGreaterThan(-1);
 		expect(providerAt).toBeGreaterThan(quotaAt);
 		expect(actionSource).toContain('if (quotaFailure)');

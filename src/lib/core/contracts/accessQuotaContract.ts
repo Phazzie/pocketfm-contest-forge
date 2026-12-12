@@ -12,10 +12,16 @@ export interface AccessQuotaLimit {
 
 export interface AccessQuotaConsumeRequest {
 	clientKey: string;
+	idempotencyKey: string;
 	nowMs: number;
 	maxRequests: number;
 	windowMs: number;
 }
+
+export type AccessQuotaFailureReason =
+	| 'store-not-configured'
+	| 'store-unreachable'
+	| 'client-address-unknown';
 
 export type AccessQuotaDecision =
 	| {
@@ -28,4 +34,9 @@ export type AccessQuotaDecision =
 			requestCount: number;
 			windowStartedAtMs: number;
 			retryAfterSeconds: number;
+	  }
+	| {
+			status: 'unavailable';
+			reason: AccessQuotaFailureReason;
+			cause?: unknown;
 	  };

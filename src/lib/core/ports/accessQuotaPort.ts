@@ -8,3 +8,11 @@ import type {
 export interface AccessQuotaPort {
 	consume(request: AccessQuotaConsumeRequest): Promise<AccessQuotaDecision>;
 }
+
+export type OpenedAccessQuota =
+	| { port: AccessQuotaPort }
+	| Extract<AccessQuotaDecision, { status: 'unavailable' }>;
+
+export function openedAccessQuotaPort(opened: OpenedAccessQuota): AccessQuotaPort | undefined {
+	return 'port' in opened ? opened.port : undefined;
+}

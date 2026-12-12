@@ -7,6 +7,7 @@ import {
 	STORY_AI_REASONING_EFFORT,
 	XAI_API_KEY
 } from '$app/env/private';
+import { randomUUID } from 'node:crypto';
 import { fail, type Actions } from '@sveltejs/kit';
 import { consumeLiveRunQuota } from '#lib/application/consumeLiveRunQuota.js';
 import { createInitialStoryStudioRun } from '#lib/application/createInitialStoryStudioRun.js';
@@ -53,7 +54,8 @@ export async function load() {
 		defaultRequest: defaultForgeRequest,
 		briefs: research.list(),
 		mechanisms: mechanismCatalog,
-		liveModels: liveModelChoices
+		liveModels: liveModelChoices,
+		quotaSubmissionId: randomUUID()
 	};
 }
 
@@ -61,30 +63,30 @@ export const actions: Actions = {
 	runLiveStudio: async ({ request, getClientAddress }) => {
 		const formData = await request.formData();
 		const submittedRequest = parseForgeRequest(formData);
-		const clientKey = safeClientAddress(getClientAddress);
+		const clientAddress = readClientAddress(getClientAddress);
 		const accessFailure = verifyLiveAiAccessCode({
 			configuredAccessCode: STORY_AI_ACCESS_CODE,
 			submittedAccessCode: stringValue(formData, 'accessCode'),
-			clientKey
+			clientKey: clientAddress ?? `unaddressed-${randomUUID()}`
 		});
 
 		if (accessFailure) {
 			const storyStudio = storyStudioFailureFromAccessFailure(accessFailure);
 
-			return fail(statusForStoryStudioFailure(storyStudio), {
-				submittedRequest,
-				storyStudio
-			});
+			return fail(
+				statusForStoryStudioFailure(storyStudio),
+				liveActionData(submittedRequest, storyStudio)
+			);
 		}
 
 		const research = new InMemoryContestResearchRepository();
 		const requestFailure = validateLiveStudioRequest(submittedRequest, research);
 
 		if (requestFailure) {
-			return fail(statusForStoryStudioFailure(requestFailure), {
-				submittedRequest,
-				storyStudio: requestFailure
-			});
+			return fail(
+				statusForStoryStudioFailure(requestFailure),
+				liveActionData(submittedRequest, requestFailure)
+			);
 		}
 
 		const modelChoice = findLiveModelChoice(
@@ -107,22 +109,20 @@ export const actions: Actions = {
 				}
 			};
 
-			return fail(400, {
-				submittedRequest,
-				storyStudio
-			});
+			return fail(400, liveActionData(submittedRequest, storyStudio));
 		}
 
 		const quotaFailure = await consumeLiveRunQuota({
 			openPort: () => postgresAccessQuotaFromEnv(DATABASE_URL),
-			clientKey
+			clientKey: clientAddress,
+			idempotencyKey: stringValue(formData, 'quotaSubmissionId')
 		});
 
 		if (quotaFailure) {
-			return fail(statusForStoryStudioFailure(quotaFailure), {
-				submittedRequest,
-				storyStudio: quotaFailure
-			});
+			return fail(
+				statusForStoryStudioFailure(quotaFailure),
+				liveActionData(submittedRequest, quotaFailure)
+			);
 		}
 
 		const provider = createStoryModuleProviderFromEnv(
@@ -151,16 +151,13 @@ export const actions: Actions = {
 		).run(submittedRequest);
 
 		if (!storyStudio.success) {
-			return fail(statusForStoryStudioFailure(storyStudio), {
-				submittedRequest,
-				storyStudio
-			});
+			return fail(
+				statusForStoryStudioFailure(storyStudio),
+				liveActionData(submittedRequest, storyStudio)
+			);
 		}
 
-		return {
-			submittedRequest,
-			storyStudio
-		};
+		return liveActionData(submittedRequest, storyStudio);
 	}
 };
 
@@ -288,10 +285,26 @@ function riskToleranceValue(formData: FormData, name: string): RiskTolerance {
 	return defaultForgeRequest.riskTolerance;
 }
 
-function safeClientAddress(getClientAddress: () => string): string {
+function readClientAddress(getClientAddress: () => string): string | undefined {
 	try {
-		return getClientAddress();
+		const address = getClientAddress().trim();
+		return address.length > 0 ? address : undefined;
 	} catch {
-		return 'unknown-client';
+		return undefined;
 	}
+}
+
+function liveActionData(
+	submittedRequest: ForgeRequest,
+	storyStudio: StoryStudioResponse
+): {
+	submittedRequest: ForgeRequest;
+	storyStudio: StoryStudioResponse;
+	nextQuotaSubmissionId: string;
+} {
+	return {
+		submittedRequest,
+		storyStudio,
+		nextQuotaSubmissionId: randomUUID()
+	};
 }

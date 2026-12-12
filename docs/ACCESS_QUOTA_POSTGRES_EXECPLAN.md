@@ -31,6 +31,7 @@ constant time. After this slice, `npm run verify` passes without a live database
 - 2026-12-12: The client is `postgres` with `max: 1` and `prepare: false`, so a Neon or Supabase pooler URL can run the statement. The adapter does not call Supabase Auth or Supabase storage APIs.
 - 2026-12-12: A missing `DATABASE_URL` is an unset port. The application returns `QUOTA_STORE_UNAVAILABLE`. The route does not fall back to the in-memory double.
 - 2026-12-12: The route opens the Postgres client inside `consumeLiveRunQuota`. A connection string the client rejects returns the same unreachable-database failure and keeps the submitted story.
+- 2026-12-12: The quota key stays the client address. A missing address does not charge `unknown-client`. Expired rate-limit rows are deleted. The window uses the database clock. Remote URLs require TLS. Each form submission has an idempotency key. The port returns an unavailable result, and the exception is logged without being shown to the writer. A zero limit does not allow the first charge. Concurrent table creation retries the charge.
 - 2026-12-12: The table is created on first use only when Postgres reports `42P01`. Tests never open a connection.
 - 2026-12-12: Access codes are compared as SHA-256 digests with `timingSafeEqual`, so a short wrong code and a long wrong code take the same comparison.
 
@@ -79,7 +80,7 @@ The quota table columns are `client_key`, `window_started_at_ms`, `request_count
 ## Interfaces and Dependencies
 
 - `AccessQuotaPort.consume` takes a client key, `nowMs`, `maxRequests`, and `windowMs`, and returns allowed or limited.
-- `consumeLiveRunQuota` opens the port inside its failure boundary. A blank URL is unavailable because the database is not configured. A throw while opening the port, including a connection string the client rejects, and a consume that throws, are unavailable because the database could not be reached. The route keeps `submittedRequest` on that failure.
+- `consumeLiveRunQuota` opens the port inside its failure boundary. A blank URL is unavailable because the database is not configured. A throw while opening the port, including a connection string the client rejects, and a consume that throws, are unavailable because the database could not be reached. The route keeps `submittedRequest` on that failure. The port decision includes `status: 'unavailable'` with a reason. The writer-facing message stays the unavailable text, and the exception is logged separately.
 - `postgresAccessQuotaFromEnv` returns undefined for a blank URL and otherwise returns the cached Postgres adapter. It can throw while constructing the client. The caller opens it inside `consumeLiveRunQuota`.
 - `InMemoryAccessQuota` is the test double. The route does not construct it.
 - New dependency: the `postgres` package. No Supabase client and no new hosted project.
