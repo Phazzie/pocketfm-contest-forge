@@ -60,6 +60,7 @@
 		"vitest": "^4.1.12"
 	},
 	"dependencies": {
+		"@supabase/ssr": "^0.12.7",
 		"postgres": "^4.3.0",
 		"zod": "^4.6.7"
 	},

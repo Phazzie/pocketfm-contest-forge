@@ -39,6 +39,9 @@ export type ContestFreshnessSource = ContestBriefFreshnessSource;
 export type StoryStudioErrorCode =
 	| 'ACCESS_DENIED'
 	| 'ACCESS_NOT_CONFIGURED'
+	| 'SIGN_IN_REQUIRED'
+	| 'AUTH_UNAVAILABLE'
+	| 'LOGIN_MISCONFIGURED'
 	| 'QUOTA_STORE_UNAVAILABLE'
 	| 'RATE_LIMITED'
 	| 'CONTRACT_INVALID'

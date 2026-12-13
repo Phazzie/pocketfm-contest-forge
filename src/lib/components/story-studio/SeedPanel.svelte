@@ -6,6 +6,7 @@
 		ContestGenre,
 		MechanismId
 	} from '#lib/core/contracts/contestForgeContract.js';
+	import { identityMessages, type IdentitySession } from '#lib/core/contracts/identityContract.js';
 	import type { mechanismCatalog } from '#lib/core/domain/mechanisms.js';
 	import type { liveModelChoices } from '#lib/core/domain/liveModelCatalog.js';
 
@@ -26,6 +27,9 @@
 		selectedModel: string;
 		liveAccessCode: string;
 		quotaSubmissionId: string;
+		identity: IdentitySession;
+		authMessage: string;
+		submittedAuthEmail: string;
 		isLiveSubmitting: boolean;
 		onSubmit: () => void;
 	}
@@ -47,6 +51,9 @@
 		selectedModel = $bindable(),
 		liveAccessCode = $bindable(),
 		quotaSubmissionId,
+		identity,
+		authMessage,
+		submittedAuthEmail,
 		isLiveSubmitting,
 		onSubmit
 	}: Props = $props();
@@ -58,8 +65,7 @@
 	}
 </script>
 
-<form class="control-rail" method="POST" action="?/runLiveStudio" onsubmit={onSubmit}>
-	<input type="hidden" name="quotaSubmissionId" value={quotaSubmissionId} />
+<div class="control-rail">
 	<div class="brand-lockup">
 		<div class="mark">PF</div>
 		<div>
@@ -68,121 +74,196 @@
 		</div>
 	</div>
 
-	<details class="control-section" open>
-		<summary>Story</summary>
-		<label>
-			<span>Working title</span>
-			<input name="workingTitle" bind:value={workingTitle} />
-		</label>
+	{#if identity.status === 'signed-in'}
+		<form method="POST" action="?/signOut" class="account-form">
+			{@render studioDraftFields()}
+			{#if authMessage}
+				<p class="account-alert" role="alert">{authMessage}</p>
+			{/if}
+			<p class="account-status">Signed in{identity.email ? ` as ${identity.email}` : ''}.</p>
+			<button type="submit">Sign out</button>
+		</form>
+	{:else if identity.status === 'signed-out'}
+		<form method="POST" action="?/signIn" class="account-form">
+			{@render studioDraftFields()}
+			{#if authMessage}
+				<p class="account-alert" role="alert">{authMessage}</p>
+			{/if}
+			{#key submittedAuthEmail}
+				<label>
+					<span>Email</span>
+					<input
+						name="email"
+						type="email"
+						autocomplete="email"
+						required
+						value={submittedAuthEmail}
+					/>
+				</label>
+			{/key}
+			<label>
+				<span>Password</span>
+				<input
+					name="password"
+					type="password"
+					autocomplete="current-password"
+					minlength="8"
+					required
+				/>
+			</label>
+			<div class="account-actions">
+				<button class="primary" type="submit">Sign in</button>
+				<button type="submit" formaction="?/signUp">Create account</button>
+			</div>
+		</form>
+	{:else if identity.status === 'misconfigured'}
+		<p class="account-alert" role="status">{identityMessages.loginMisconfigured}</p>
+	{:else if identity.status === 'unavailable'}
+		<p class="account-alert" role="status">{identityMessages.authUnavailable}</p>
+	{/if}
 
-		<label>
-			<span>Protagonist</span>
-			<input name="protagonistName" bind:value={protagonistName} />
-		</label>
+	{#snippet studioDraftFields()}
+		<input type="hidden" name="workingTitle" value={workingTitle} />
+		<input type="hidden" name="protagonistName" value={protagonistName} />
+		<input type="hidden" name="logline" value={logline} />
+		<input type="hidden" name="emotionalPromise" value={emotionalPromise} />
+		<input type="hidden" name="tabooLever" value={tabooLever} />
+		<input type="hidden" name="contestId" value={selectedGenre} />
+		<input type="hidden" name="riskTolerance" value={riskLevel} />
+		{#each selectedMechanisms as mechanism (mechanism)}
+			<input type="hidden" name="selectedMechanisms" value={mechanism} />
+		{/each}
+		<input type="hidden" name="storyAiModel" value={selectedModel} />
+		<input type="hidden" name="episodeCountTarget" value={episodeCountTarget} />
+		<input type="hidden" name="minutesPerEpisode" value={minutesPerEpisode} />
+		<input type="hidden" name="accessCode" value={liveAccessCode} />
+	{/snippet}
 
-		<label>
-			<span>Logline</span>
-			<textarea name="logline" rows="5" bind:value={logline}></textarea>
-		</label>
+	<form method="POST" action="?/runLiveStudio" onsubmit={onSubmit}>
+		<input type="hidden" name="quotaSubmissionId" value={quotaSubmissionId} />
 
-		<label>
-			<span>Emotional promise</span>
-			<textarea name="emotionalPromise" rows="2" bind:value={emotionalPromise}></textarea>
-		</label>
+		<details class="control-section" open>
+			<summary>Story</summary>
+			<label>
+				<span>Working title</span>
+				<input name="workingTitle" bind:value={workingTitle} />
+			</label>
 
-		<label>
-			<span>Taboo lever</span>
-			<textarea name="tabooLever" rows="2" bind:value={tabooLever}></textarea>
-		</label>
-	</details>
+			<label>
+				<span>Protagonist</span>
+				<input name="protagonistName" bind:value={protagonistName} />
+			</label>
 
-	<details class="control-section" open>
-		<summary>Contest</summary>
-		<label>
-			<span>Contest lane</span>
-			<select name="contestId" bind:value={selectedGenre}>
-				{#each briefs as brief (brief.id)}
-					<option value={brief.id}>{brief.contestName}</option>
+			<label>
+				<span>Logline</span>
+				<textarea name="logline" rows="5" bind:value={logline}></textarea>
+			</label>
+
+			<label>
+				<span>Emotional promise</span>
+				<textarea name="emotionalPromise" rows="2" bind:value={emotionalPromise}></textarea>
+			</label>
+
+			<label>
+				<span>Taboo lever</span>
+				<textarea name="tabooLever" rows="2" bind:value={tabooLever}></textarea>
+			</label>
+		</details>
+
+		<details class="control-section" open>
+			<summary>Contest</summary>
+			<label>
+				<span>Contest lane</span>
+				<select name="contestId" bind:value={selectedGenre}>
+					{#each briefs as brief (brief.id)}
+						<option value={brief.id}>{brief.contestName}</option>
+					{/each}
+				</select>
+			</label>
+
+			<label class="risk-control">
+				<span>Risk tolerance {Math.round(riskLevel)}</span>
+				<input name="riskTolerance" type="range" min="1" max="5" step="1" bind:value={riskLevel} />
+			</label>
+
+			<div class="mechanism-picker">
+				<p>Mechanisms</p>
+				{#each mechanisms as mechanism (mechanism.id)}
+					<button
+						type="button"
+						class={{ active: selectedMechanisms.includes(mechanism.id) }}
+						aria-pressed={selectedMechanisms.includes(mechanism.id)}
+						onclick={() => toggleMechanism(mechanism.id)}
+					>
+						<span>{mechanism.shortLabel}</span>
+					</button>
 				{/each}
-			</select>
-		</label>
+			</div>
+		</details>
 
-		<label class="risk-control">
-			<span>Risk tolerance {Math.round(riskLevel)}</span>
-			<input name="riskTolerance" type="range" min="1" max="5" step="1" bind:value={riskLevel} />
-		</label>
+		{#each selectedMechanisms as mechanism (mechanism)}
+			<input type="hidden" name="selectedMechanisms" value={mechanism} />
+		{/each}
 
-		<div class="mechanism-picker">
-			<p>Mechanisms</p>
-			{#each mechanisms as mechanism (mechanism.id)}
-				<button
-					type="button"
-					class:active={selectedMechanisms.includes(mechanism.id)}
-					aria-pressed={selectedMechanisms.includes(mechanism.id)}
-					onclick={() => toggleMechanism(mechanism.id)}
-				>
-					<span>{mechanism.shortLabel}</span>
+		<details class="control-section" open>
+			<summary>Runtime</summary>
+			<label>
+				<span>Model</span>
+				<select name="storyAiModel" bind:value={selectedModel}>
+					{#each liveModels as model (model.id)}
+						<option value={model.id}>{model.label}</option>
+					{/each}
+				</select>
+			</label>
+
+			<div class="number-grid">
+				<label>
+					<span>Episodes</span>
+					<input
+						name="episodeCountTarget"
+						type="number"
+						min="30"
+						max="300"
+						bind:value={episodeCountTarget}
+					/>
+				</label>
+
+				<label>
+					<span>Minutes</span>
+					<input
+						name="minutesPerEpisode"
+						type="number"
+						min="5"
+						max="15"
+						bind:value={minutesPerEpisode}
+					/>
+				</label>
+			</div>
+
+			{#if identity.status === 'unconfigured'}
+				<label>
+					<span>Live access code</span>
+					<input
+						type="password"
+						name="accessCode"
+						autocomplete="one-time-code"
+						bind:value={liveAccessCode}
+					/>
+				</label>
+			{:else if identity.status === 'signed-in'}
+				<p class="account-status">This run counts for your account.</p>
+			{:else}
+				<p class="account-alert">Sign in before running Story Studio.</p>
+			{/if}
+
+			<div class="live-action">
+				<button type="submit" disabled={isLiveSubmitting}>
+					{isLiveSubmitting ? 'Running Story Studio' : 'Run Story Studio'}
 				</button>
-			{/each}
-		</div>
-	</details>
-
-	{#each selectedMechanisms as mechanism (mechanism)}
-		<input type="hidden" name="selectedMechanisms" value={mechanism} />
-	{/each}
-
-	<details class="control-section" open>
-		<summary>Runtime</summary>
-		<label>
-			<span>Model</span>
-			<select name="storyAiModel" bind:value={selectedModel}>
-				{#each liveModels as model (model.id)}
-					<option value={model.id}>{model.label}</option>
-				{/each}
-			</select>
-		</label>
-
-		<div class="number-grid">
-			<label>
-				<span>Episodes</span>
-				<input
-					name="episodeCountTarget"
-					type="number"
-					min="30"
-					max="300"
-					bind:value={episodeCountTarget}
-				/>
-			</label>
-
-			<label>
-				<span>Minutes</span>
-				<input
-					name="minutesPerEpisode"
-					type="number"
-					min="5"
-					max="15"
-					bind:value={minutesPerEpisode}
-				/>
-			</label>
-		</div>
-
-		<label>
-			<span>Live access code</span>
-			<input
-				type="password"
-				name="accessCode"
-				autocomplete="one-time-code"
-				bind:value={liveAccessCode}
-			/>
-		</label>
-
-		<div class="live-action">
-			<button type="submit" disabled={isLiveSubmitting}>
-				{isLiveSubmitting ? 'Running Story Studio' : 'Run Story Studio'}
-			</button>
-		</div>
-	</details>
-</form>
+			</div>
+		</details>
+	</form>
+</div>
 
 <style>
 	.control-rail {
@@ -353,6 +434,37 @@
 		border-color: #e9543f;
 	}
 
+	.account-form {
+		display: grid;
+		margin: 0 0 8px;
+	}
+
+	.account-alert,
+	.account-status {
+		margin: 0 0 8px;
+		font-size: 14px;
+		font-weight: 700;
+	}
+
+	.account-alert {
+		color: #e9543f;
+	}
+
+	.account-status {
+		color: #8bd8cf;
+	}
+
+	.account-actions {
+		display: grid;
+		grid-template-columns: 1fr 1fr;
+		gap: 8px;
+	}
+
+	.account-actions button.primary {
+		background: #0f8f83;
+		border-color: #8bd8cf;
+	}
+
 	@media (max-width: 1040px) {
 		.control-rail {
 			position: relative;
@@ -367,7 +479,8 @@
 
 		.number-grid,
 		.live-action,
-		.mechanism-picker {
+		.mechanism-picker,
+		.account-actions {
 			grid-template-columns: 1fr;
 		}
 	}

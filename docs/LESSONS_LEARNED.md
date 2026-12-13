@@ -47,6 +47,12 @@ An in-memory three-runs-per-hour cap resets whenever a new serverless instance h
 
 Decision: `AccessQuotaPort` owns the quota. The Postgres adapter is the only SQL. Tests use an in-memory double. A missing `DATABASE_URL` returns unavailable and does not start a live run.
 
+## A Signed-In Quota Key Must Not Fall Back to the Address
+
+The hourly quota used the client address. Once sign-in is configured, a missing session has to stop the live run. Charging the address instead would give a signed-out writer a separate three-run bucket and would hide a broken session.
+
+Decision: `IdentityPort` returns a user id, or it says login is unconfigured, misconfigured, signed out, or unavailable. Only the unconfigured state keeps the access code and the address. The Supabase Auth adapter is the only module that talks to Supabase Auth. Story storage stays ordinary Postgres and is not part of the login slice.
+
 ## Scaffolding Prevents Architecture Drift
 
 Copying a module by hand invites missing prompts, fixtures, docs, or fail-closed behavior.

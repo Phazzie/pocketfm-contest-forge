@@ -2,6 +2,7 @@
 
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { createRequestIdentity } from '#lib/adapters/auth/supabaseIdentity.js';
 import { load } from './+page.server';
 
 describe('live studio quota wiring', () => {
@@ -10,8 +11,18 @@ describe('live studio quota wiring', () => {
 		delete process.env.DATABASE_URL;
 
 		try {
-			const data = await load();
+			const data = await load({
+				locals: {
+					identity: createRequestIdentity({})
+				},
+				cookies: {
+					get: () => undefined,
+					set: () => undefined,
+					delete: () => undefined
+				}
+			});
 
+			expect(data.identity.status).toBe('unconfigured');
 			expect(data.initialStudioRun.artifacts.length).toBeGreaterThan(0);
 			expect(
 				data.initialStudioRun.artifacts.every((artifact) => artifact.status === 'locked')
@@ -37,6 +48,8 @@ describe('live studio quota wiring', () => {
 		expect(loadSource).not.toContain('DATABASE_URL');
 		expect(loadSource).not.toContain('postgres');
 		expect(loadSource).not.toContain('consumeLiveRunQuota');
+		expect(loadSource).toContain('currentIdentity');
+		expect(loadSource).not.toContain('@supabase');
 		expect(actionSource).toMatch(
 			/openPort:\s*\(\)\s*=>\s*postgresAccessQuotaFromEnv\(DATABASE_URL\)/
 		);
@@ -44,7 +57,34 @@ describe('live studio quota wiring', () => {
 		expect(actionSource).toContain('submittedRequest');
 		expect(actionSource).not.toContain('InMemoryAccessQuota');
 		expect(actionSource).not.toContain('unknown-client');
+		expect(actionSource).toContain('resolveLiveRunAccess');
+		expect(actionSource).toContain('clientKey: access.quotaKey');
+		expect(actionSource).not.toContain('clientKey: clientAddress');
+		expect(actionSource).not.toContain('@supabase');
 		expect(actionSource).toContain('quotaSubmissionId');
+		expect(actionSource).toMatch(/case 'SIGN_IN_REQUIRED':\s*return 401;/);
+		expect(actionSource).toMatch(/case 'AUTH_UNAVAILABLE':\s*return 503;/);
+		expect(actionSource).toMatch(/case 'LOGIN_MISCONFIGURED':\s*return 503;/);
+		expect(actionSource).toContain('rememberStudioDraft(cookies, studioDraft)');
+		expect(actionSource).toContain('rememberStudioDraft(event.cookies, studioDraft)');
+		expect(actionSource).toContain('studioDraft');
+
+		const panel = readFileSync(
+			new URL('../lib/components/story-studio/SeedPanel.svelte', import.meta.url),
+			'utf8'
+		);
+		const signedIn = panel.slice(
+			panel.indexOf("identity.status === 'signed-in'"),
+			panel.indexOf("identity.status === 'signed-out'")
+		);
+		expect(signedIn).toContain('studioDraftFields');
+		expect(signedIn).toContain('authMessage');
+		expect(signedIn).toContain('role="alert"');
+		const signedOut = panel.slice(
+			panel.indexOf("identity.status === 'signed-out'"),
+			panel.indexOf("identity.status === 'misconfigured'")
+		);
+		expect(signedOut).toContain('studioDraftFields');
 		expect(actionSource).toContain('nextQuotaSubmissionId');
 		expect(quotaAt).toBeGreaterThan(-1);
 		expect(providerAt).toBeGreaterThan(quotaAt);
