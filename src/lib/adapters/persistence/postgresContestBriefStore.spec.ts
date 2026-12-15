@@ -28,7 +28,12 @@ describe('postgres contest brief store', () => {
 		}
 		expect(insertContestBriefSeedStatement).toContain('$3::jsonb');
 		expect(insertContestBriefSeedStatement).toContain('ON CONFLICT (lane, version_id) DO NOTHING');
-		expect(insertContestBriefPinStatement).toContain('ON CONFLICT (request_id) DO NOTHING');
+		expect(insertContestBriefPinStatement).toContain('ON CONFLICT (request_id) DO UPDATE');
+		expect(insertContestBriefPinStatement).toContain(
+			'SET pinned_at = contest_brief_pins.pinned_at'
+		);
+		expect(insertContestBriefPinStatement).toContain('RETURNING request_id, lane, version_id');
+		expect(insertContestBriefPinStatement).not.toContain('DO NOTHING');
 		expect(insertContestBriefPinStatement).toContain('clock_timestamp()');
 		expect(selectCurrentContestBriefStatement).toContain('WHERE lane = $1 AND is_current');
 		expect(ensureContestBriefSchemaStatements.join('\n')).toContain('contest_brief_versions');
@@ -94,6 +99,120 @@ describe('postgres contest brief store', () => {
 			expect(call.statement).not.toContain('USD 10,000');
 		}
 		expect(calls.some((call) => call.parameters.includes(requestId))).toBe(true);
+	});
+
+	it('accepts seeded evidence when jsonb returns source objects with reordered keys', async () => {
+		const brief = contestBriefs.find((item) => item.id === 'medieval-fantasy');
+		if (!brief) throw new Error('Medieval fantasy seed brief is missing.');
+		const client: PostgresQueryClient = {
+			async query(statement, parameters) {
+				if (statement === selectCurrentContestBriefStatement) {
+					return {
+						rows: [
+							{
+								lane: brief.id,
+								version_id: brief.versionId,
+								brief: JSON.stringify(brief),
+								sources: brief.evidence.map((item) => ({
+									confidence: item.confidence,
+									insight: item.insight,
+									url: item.url,
+									sourceName: item.sourceName
+								})),
+								retrieved_at: brief.freshness.retrievedAt,
+								stale_after: brief.freshness.staleAfter
+							}
+						]
+					};
+				}
+				if (statement === insertContestBriefPinStatement) {
+					return {
+						rows: [
+							{
+								request_id: parameters[0],
+								lane: parameters[1],
+								version_id: parameters[2]
+							}
+						]
+					};
+				}
+				return { rows: [] };
+			}
+		};
+
+		const pinned = await new PostgresContestBriefStore(client).pinCurrent({
+			requestId: 'submission-reordered',
+			lane: 'medieval-fantasy'
+		});
+
+		expect(pinned).toMatchObject({
+			status: 'pinned',
+			pin: {
+				versionId: contestBriefSeedVersionId,
+				brief: { evidence: brief.evidence }
+			}
+		});
+	});
+
+	it('returns the stored pin when two calls race for the same request', async () => {
+		const brief = contestBriefs.find((item) => item.id === 'werewolf-saga');
+		if (!brief) throw new Error('Werewolf seed brief is missing.');
+		const pins = new Map<string, { request_id: string; lane: string; version_id: string }>();
+		let arrivals = 0;
+		let releaseFirst: () => void = () => undefined;
+		const secondArrived = new Promise<void>((resolve) => {
+			releaseFirst = resolve;
+		});
+		const client: PostgresQueryClient = {
+			async query(statement, parameters) {
+				if (statement === selectCurrentContestBriefStatement) {
+					return {
+						rows: [
+							{
+								lane: brief.id,
+								version_id: brief.versionId,
+								brief,
+								sources: brief.evidence,
+								retrieved_at: brief.freshness.retrievedAt,
+								stale_after: brief.freshness.staleAfter
+							}
+						]
+					};
+				}
+				if (statement === insertContestBriefPinStatement) {
+					arrivals += 1;
+					if (arrivals === 1) await secondArrived;
+					else releaseFirst();
+
+					const requestId = String(parameters[0]);
+					const existing = pins.get(requestId);
+					if (existing) return { rows: [existing] };
+
+					const created = {
+						request_id: requestId,
+						lane: String(parameters[1]),
+						version_id: String(parameters[2])
+					};
+					pins.set(requestId, created);
+					return { rows: [created] };
+				}
+				return { rows: [] };
+			}
+		};
+		const firstStore = new PostgresContestBriefStore(client);
+		const secondStore = new PostgresContestBriefStore(client);
+
+		const [first, second] = await Promise.all([
+			firstStore.pinCurrent({ requestId: 'submission-race', lane: 'werewolf-saga' }),
+			secondStore.pinCurrent({ requestId: 'submission-race', lane: 'werewolf-saga' })
+		]);
+
+		expect(first).toMatchObject({
+			status: 'pinned',
+			pin: { requestId: 'submission-race', versionId: contestBriefSeedVersionId }
+		});
+		expect(second).toEqual(first);
+		expect(pins.size).toBe(1);
 	});
 
 	it('creates the tables once when Postgres reports that they are missing', async () => {

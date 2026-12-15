@@ -73,19 +73,15 @@ VALUES ($1, $2, $3::jsonb, $4::jsonb, $5::timestamptz, $6::timestamptz, true)
 ON CONFLICT (lane, version_id) DO NOTHING
 `.trim();
 
+// A conflicting insert updates nothing and still returns the stored pin. RETURNING
+// reads that row in this statement, so a concurrent pin is not hidden by the
+// snapshot that a later SELECT in the same statement would keep.
 export const insertContestBriefPinStatement = `
-WITH inserted AS (
-  INSERT INTO contest_brief_pins (request_id, lane, version_id, pinned_at)
-  VALUES ($1, $2, $3, clock_timestamp())
-  ON CONFLICT (request_id) DO NOTHING
-  RETURNING request_id, lane, version_id
-)
-SELECT request_id, lane, version_id FROM inserted
-UNION ALL
-SELECT request_id, lane, version_id
-FROM contest_brief_pins
-WHERE request_id = $1
-  AND NOT EXISTS (SELECT 1 FROM inserted)
+INSERT INTO contest_brief_pins (request_id, lane, version_id, pinned_at)
+VALUES ($1, $2, $3, clock_timestamp())
+ON CONFLICT (request_id) DO UPDATE
+SET pinned_at = contest_brief_pins.pinned_at
+RETURNING request_id, lane, version_id
 `.trim();
 
 export const selectContestBriefPinStatement = `
@@ -296,7 +292,7 @@ function storedBriefFromRow(value: unknown): StoredContestBrief | undefined {
 	const sources = jsonValue(value.sources);
 	if (!lane || !isContestGenre(lane) || !versionId || !brief) return undefined;
 	if (brief.id !== lane || brief.versionId !== versionId) return undefined;
-	if (!sameJson(brief.evidence, sources)) return undefined;
+	if (!sameEvidence(brief.evidence, sources)) return undefined;
 	if (!sameInstant(brief.freshness.retrievedAt, value.retrieved_at)) return undefined;
 	if (!sameInstant(brief.freshness.staleAfter, value.stale_after)) return undefined;
 	return { lane, versionId, brief };
@@ -324,8 +320,19 @@ function pinIdentityFromRow(value: unknown): StoredPinIdentity | undefined {
 	return { requestId, lane, versionId };
 }
 
-function sameJson(left: unknown, right: unknown): boolean {
-	return JSON.stringify(left) === JSON.stringify(right);
+function sameEvidence(expected: ContestBrief['evidence'], stored: unknown): boolean {
+	if (!Array.isArray(stored) || stored.length !== expected.length) return false;
+
+	return expected.every((item, index) => {
+		const candidate = stored[index];
+		return (
+			isRecord(candidate) &&
+			candidate.sourceName === item.sourceName &&
+			candidate.url === item.url &&
+			candidate.insight === item.insight &&
+			candidate.confidence === item.confidence
+		);
+	});
 }
 
 function sameInstant(left: string, right: unknown): boolean {

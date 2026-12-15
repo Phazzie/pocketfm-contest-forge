@@ -30,6 +30,8 @@ the home page still loads and the live action fails closed with the submitted dr
 - 2026-12-13: The home page reads the seed without opening Postgres. A live run pins through `ContestBriefStorePort`. The route is the only place that constructs the Postgres adapter.
 - 2026-12-13: The pin is one row per live request id. Replaying the same request returns the same version. A later current version does not change a pin that already exists. The next slice can copy that id onto a saved run. This slice does not create run or step tables.
 - 2026-12-13: The seed insert uses `ON CONFLICT DO NOTHING`. A unique violation leaves the existing current version in place.
+- 2026-12-15: Evidence from `jsonb` is compared by source name, URL, insight, and confidence. Object key order does not reject a seeded brief.
+- 2026-12-15: A pin conflict updates nothing and returns the stored row in the same statement, so a concurrent pin is not lost to the statement snapshot.
 - 2026-12-13: Live story state copies the protagonist name, emotional promise, and taboo lever from the seed, plus the contest-brief rule. Antagonist, supporting cast, and secrets stay empty. Public status and status cost stay `unknown`. Accepted binge-debt output can replace the debt lists. The fixture path still uses the labeled demo story.
 - 2026-12-13: Prompt versions move to `cold-open-lab.v3`, `binge-debt-ledger.v2`, `cliffhanger-futures.v3`, `trope-mutation-lab.v5`, and `council-review.v3` because the model input now carries the brief. The prose gates stay the same.
 
