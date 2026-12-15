@@ -99,9 +99,14 @@
 			<p>{logline}</p>
 		</div>
 
-		<div class="freshness-panel" class:stale={run.contestFreshness.status === 'stale'}>
+		<div
+			class={['freshness-panel', { stale: run.contestFreshness.status === 'stale' }]}
+			data-brief-freshness={run.contestFreshness.status}
+			data-brief-version={run.brief.versionId}
+		>
 			<span>{run.contestFreshness.status}</span>
-			<strong>{run.brief.formatSignal}</strong>
+			<strong>{run.brief.versionId}</strong>
+			<small>{run.brief.formatSignal}</small>
 			{#if run.contestFreshness.retrievedAt}
 				<small>Retrieved {dateLabel(run.contestFreshness.retrievedAt)}</small>
 			{/if}
@@ -122,7 +127,7 @@
 						<p class="eyebrow">Artifact runway</p>
 						<h2>Live module order</h2>
 					</div>
-					<span class="mode-pill" class:busy={isLiveSubmitting}>
+					<span class={['mode-pill', { busy: isLiveSubmitting }]}>
 						{isLiveSubmitting ? 'running' : run.generationMode}
 					</span>
 				</div>
@@ -215,7 +220,7 @@
 						<p class="eyebrow">Gate count</p>
 						<h2>{run.qualitySummary.accepted}/{run.artifacts.length}</h2>
 					</div>
-					<span class="mode-pill" class:busy={isLiveSubmitting}>
+					<span class={['mode-pill', { busy: isLiveSubmitting }]}>
 						{isLiveSubmitting ? 'running' : run.mode}
 					</span>
 				</div>
@@ -398,6 +403,7 @@
 	.freshness-panel strong {
 		font-size: 14px;
 		line-height: 1.35;
+		overflow-wrap: anywhere;
 	}
 
 	.freshness-panel em {

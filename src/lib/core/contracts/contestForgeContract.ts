@@ -37,6 +37,7 @@ export interface ContestBriefFreshness {
 
 export interface ContestBrief {
 	id: ContestGenre;
+	versionId: string;
 	contestName: string;
 	formatSignal: string;
 	prizeSignal: string;

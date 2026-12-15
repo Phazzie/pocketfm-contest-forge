@@ -6,8 +6,13 @@ import type {
 	SerializableProviderValue,
 	StoryModuleProviderMessage
 } from '#lib/core/ports/storyModuleProviderPort.js';
+import {
+	contestBriefPromptLines,
+	withContestBriefPromptInput,
+	type ContestBriefPromptContext
+} from '#lib/story-modules/contestBriefPrompt.js';
 
-export const CLIFFHANGER_FUTURES_PROMPT_VERSION = 'cliffhanger-futures.v2';
+export const CLIFFHANGER_FUTURES_PROMPT_VERSION = 'cliffhanger-futures.v3';
 
 export const cliffhangerFuturesPrompt = {
 	system:
@@ -16,20 +21,25 @@ export const cliffhangerFuturesPrompt = {
 };
 
 export function buildCliffhangerFuturesProviderInput(
-	input: CliffhangerFuturesInput
+	input: CliffhangerFuturesInput,
+	context?: ContestBriefPromptContext
 ): SerializableProviderInput {
-	return {
-		episodeNumber: input.episodeNumber,
-		episodeTitle: input.episodeTitle,
-		beats: input.beats.map(cliffhangerBeatToProviderValue),
-		unresolvedDebts: input.unresolvedDebts,
-		contestLane: input.contestLane,
-		emotionalPromise: input.emotionalPromise
-	};
+	return withContestBriefPromptInput(
+		{
+			episodeNumber: input.episodeNumber,
+			episodeTitle: input.episodeTitle,
+			beats: input.beats.map(cliffhangerBeatToProviderValue),
+			unresolvedDebts: input.unresolvedDebts,
+			contestLane: input.contestLane,
+			emotionalPromise: input.emotionalPromise
+		},
+		context
+	);
 }
 
 export function buildCliffhangerFuturesProviderMessages(
-	input: CliffhangerFuturesInput
+	input: CliffhangerFuturesInput,
+	context?: ContestBriefPromptContext
 ): StoryModuleProviderMessage[] {
 	return [
 		{
@@ -37,6 +47,7 @@ export function buildCliffhangerFuturesProviderMessages(
 			content: [
 				cliffhangerFuturesPrompt.system,
 				`Prompt version: ${CLIFFHANGER_FUTURES_PROMPT_VERSION}.`,
+				...contestBriefPromptLines(context),
 				'Return only valid JSON. Do not wrap the JSON in markdown.',
 				'Do not include comments, markdown, bullets outside JSON, or extra prose.',
 				'Return 3 to 5 candidates.',
@@ -77,7 +88,7 @@ export function buildCliffhangerFuturesProviderMessages(
 					2
 				),
 				'Input:',
-				JSON.stringify(buildCliffhangerFuturesProviderInput(input), null, 2)
+				JSON.stringify(buildCliffhangerFuturesProviderInput(input, context), null, 2)
 			].join('\n')
 		}
 	];

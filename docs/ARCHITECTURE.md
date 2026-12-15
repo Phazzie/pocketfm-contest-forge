@@ -50,10 +50,19 @@ a live run requires the signed-in user id and passes that id to `consumeLiveRunQ
 session, a half-set configuration, or an auth outage fails closed and does not use the address.
 Story-run tables are not part of this slice, and the auth adapter does not call Supabase storage.
 The route then asks `consumeLiveRunQuota` to charge one unit through `AccessQuotaPort` before it
-constructs a provider. The Postgres adapter is the only code that speaks SQL. An in-memory double
-implements the same port for tests. A missing `DATABASE_URL` leaves the port unset, so the live
-action returns unavailable and the home page still renders the locked studio. Private env values
+constructs a provider. It then asks `pinLiveContestBrief` to pin the current contest brief through
+`ContestBriefStorePort`. The Postgres adapters are the only code that speaks SQL. In-memory doubles
+implement the same ports for tests. A missing `DATABASE_URL` leaves both ports unset, so the live
+action returns unavailable and the home page still renders the locked studio from the May 29, 2026
+seed. That seed is version `seed-2026-05-29` and is stale after June 5, 2026. The page shows the
+version id and that staleness. The pinned id is what the next slice can store on a saved run. This
+slice does not write run or step rows, and it does not fetch or refresh a brief. Private env values
 are passed to the provider adapter without exposing them to the browser.
+
+Live story state is built from the seed and from accepted module output. It does not invent an
+antagonist or a crown plot. Fields the seed does not supply stay unknown. The model input for each
+live module includes the pinned version id, the applicable rules, the source confidence, and the
+freshness, including an instruction not to invent a deadline or a prize.
 
 ## Contract/Test Driven Development
 

@@ -18,7 +18,7 @@ export const councilReviewModule: StoryModule<CouncilReviewInput, CouncilReviewO
 	category: 'strategy',
 	inputSchema: councilReviewInputSchema,
 	outputSchema: councilReviewOutputSchema,
-	requiredState: ['contestBrief', 'protagonist', 'desireTaboo', 'secrets', 'rules'],
+	requiredState: ['contestBrief', 'protagonist', 'desireTaboo', 'rules'],
 	promptVersion: COUNCIL_REVIEW_PROMPT_VERSION,
 	qualityGates: ['role-evidence', 'revision-move', 'contest-fit'],
 	async run(context) {

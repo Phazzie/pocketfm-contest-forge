@@ -43,6 +43,7 @@ export type StoryStudioErrorCode =
 	| 'AUTH_UNAVAILABLE'
 	| 'LOGIN_MISCONFIGURED'
 	| 'QUOTA_STORE_UNAVAILABLE'
+	| 'BRIEF_STORE_UNAVAILABLE'
 	| 'RATE_LIMITED'
 	| 'CONTRACT_INVALID'
 	| 'CONTEST_NOT_FOUND'
@@ -89,6 +90,7 @@ export interface StoryStudioRun {
 	generationMode: 'live-ai';
 	mode: StoryStudioMode;
 	brief: ContestBrief;
+	pinnedBriefVersionId?: string;
 	requestedAt: string;
 	artifacts: StoryStudioArtifact[];
 	qualitySummary: StoryStudioQualitySummary;

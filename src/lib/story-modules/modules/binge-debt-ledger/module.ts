@@ -18,7 +18,7 @@ export const bingeDebtLedgerModule: StoryModule<BingeDebtLedgerInput, BingeDebtL
 	category: 'continuity',
 	inputSchema: bingeDebtLedgerInputSchema,
 	outputSchema: bingeDebtLedgerOutputSchema,
-	requiredState: ['protagonist', 'desireTaboo', 'secrets'],
+	requiredState: ['protagonist', 'desireTaboo'],
 	promptVersion: BINGE_DEBT_LEDGER_PROMPT_VERSION,
 	qualityGates: ['no-debt-without-payoff', 'stale-debt-escalates'],
 	async run(context) {

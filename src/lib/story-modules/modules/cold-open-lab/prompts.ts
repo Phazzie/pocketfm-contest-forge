@@ -6,8 +6,13 @@ import type {
 	SerializableProviderInput,
 	StoryModuleProviderMessage
 } from '#lib/core/ports/storyModuleProviderPort.js';
+import {
+	contestBriefPromptLines,
+	withContestBriefPromptInput,
+	type ContestBriefPromptContext
+} from '#lib/story-modules/contestBriefPrompt.js';
 
-export const COLD_OPEN_LAB_PROMPT_VERSION = 'cold-open-lab.v2';
+export const COLD_OPEN_LAB_PROMPT_VERSION = 'cold-open-lab.v3';
 
 export const coldOpenLabPrompt = {
 	system:
@@ -15,22 +20,29 @@ export const coldOpenLabPrompt = {
 	user: 'Use the supplied seed to create 3-5 usable cold-open variants. Every value must sound like a story-room note about this exact protagonist, seed-specific object, secret, room, witness, vow, debt, price, or public status wound.'
 };
 
-export function buildColdOpenLabProviderInput(input: ColdOpenLabInput): SerializableProviderInput {
-	return {
-		workingTitle: input.workingTitle,
-		protagonistName: input.protagonistName,
-		logline: input.logline,
-		emotionalPromise: input.emotionalPromise,
-		tabooLever: input.tabooLever,
-		contestName: input.contestName,
-		contestLane: input.contestLane,
-		mandatoryElements: input.mandatoryElements,
-		riskTolerance: input.riskTolerance
-	};
+export function buildColdOpenLabProviderInput(
+	input: ColdOpenLabInput,
+	context?: ContestBriefPromptContext
+): SerializableProviderInput {
+	return withContestBriefPromptInput(
+		{
+			workingTitle: input.workingTitle,
+			protagonistName: input.protagonistName,
+			logline: input.logline,
+			emotionalPromise: input.emotionalPromise,
+			tabooLever: input.tabooLever,
+			contestName: input.contestName,
+			contestLane: input.contestLane,
+			mandatoryElements: input.mandatoryElements,
+			riskTolerance: input.riskTolerance
+		},
+		context
+	);
 }
 
 export function buildColdOpenLabProviderMessages(
-	input: ColdOpenLabInput
+	input: ColdOpenLabInput,
+	context?: ContestBriefPromptContext
 ): StoryModuleProviderMessage[] {
 	return [
 		{
@@ -38,6 +50,7 @@ export function buildColdOpenLabProviderMessages(
 			content: [
 				coldOpenLabPrompt.system,
 				`Prompt version: ${COLD_OPEN_LAB_PROMPT_VERSION}.`,
+				...contestBriefPromptLines(context),
 				'Return only valid JSON. Do not wrap the JSON in markdown.',
 				'Do not include comments, markdown, bullets outside JSON, or extra prose.',
 				'Use exactly one rejectionRisk value per variant: low, medium, or high.',
@@ -75,7 +88,7 @@ export function buildColdOpenLabProviderMessages(
 					2
 				),
 				'Input:',
-				JSON.stringify(buildColdOpenLabProviderInput(input), null, 2)
+				JSON.stringify(buildColdOpenLabProviderInput(input, context), null, 2)
 			].join('\n')
 		}
 	];

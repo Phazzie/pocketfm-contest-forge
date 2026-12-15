@@ -11,6 +11,7 @@ import { randomUUID } from 'node:crypto';
 import { fail, redirect, type Actions } from '@sveltejs/kit';
 import { authActionHttpStatus } from '#lib/core/contracts/identityContract.js';
 import { consumeLiveRunQuota } from '#lib/application/consumeLiveRunQuota.js';
+import { pinLiveContestBrief } from '#lib/application/pinLiveContestBrief.js';
 import { resolveLiveRunAccess } from '#lib/application/resolveLiveRunAccess.js';
 import {
 	readStudioDraft,
@@ -23,6 +24,7 @@ import { defaultForgeRequest } from '#lib/application/defaultForgeRequest.js';
 import { RunLiveStoryStudio } from '#lib/application/runLiveStoryStudio.js';
 import { createStoryModuleProviderFromEnv } from '#lib/adapters/ai/storyModuleProviderFactory.js';
 import { postgresAccessQuotaFromEnv } from '#lib/adapters/persistence/postgresAccessQuota.js';
+import { postgresContestBriefStoreFromEnv } from '#lib/adapters/persistence/postgresContestBriefStore.js';
 import { InMemoryContestResearchRepository } from '#lib/adapters/research/inMemoryContestResearchRepository.js';
 import type { ForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
 import { validateForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
@@ -144,6 +146,19 @@ export const actions: Actions = {
 			);
 		}
 
+		const pinnedBrief = await pinLiveContestBrief({
+			openPort: () => postgresContestBriefStoreFromEnv(DATABASE_URL),
+			requestId: stringValue(formData, 'quotaSubmissionId'),
+			lane: submittedRequest.contestId
+		});
+
+		if (!pinnedBrief.ok) {
+			return fail(
+				statusForStoryStudioFailure(pinnedBrief.failure),
+				liveActionData(submittedRequest, pinnedBrief.failure)
+			);
+		}
+
 		const provider = createStoryModuleProviderFromEnv(
 			{
 				ANTHROPIC_API_KEY,
@@ -167,7 +182,7 @@ export const actions: Actions = {
 					providerTimeoutMs: LIVE_STORY_STUDIO_EXECUTOR_TIMEOUT_MS
 				}
 			}
-		).run(submittedRequest);
+		).run(submittedRequest, pinnedBrief.pin);
 
 		if (!storyStudio.success) {
 			return fail(
@@ -246,6 +261,8 @@ function statusForStoryStudioFailure(response: Extract<StoryStudioResponse, { su
 		case 'LOGIN_MISCONFIGURED':
 			return 503;
 		case 'QUOTA_STORE_UNAVAILABLE':
+			return 503;
+		case 'BRIEF_STORE_UNAVAILABLE':
 			return 503;
 		case 'RATE_LIMITED':
 			return 429;

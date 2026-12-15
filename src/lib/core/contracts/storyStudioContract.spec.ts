@@ -166,6 +166,7 @@ const provenance: StoryModulePlanProvenance = {
 function contestBrief(input: { staleAfter: string }): ContestBrief {
 	return {
 		id: 'medieval-fantasy',
+		versionId: 'seed-2026-05-29',
 		contestName: 'Medieval Fantasy Audio Serial',
 		formatSignal: 'Short audio episodes.',
 		prizeSignal: 'Reported prize pool.',

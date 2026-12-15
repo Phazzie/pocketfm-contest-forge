@@ -5,8 +5,13 @@ import type {
 	SerializableProviderInput,
 	StoryModuleProviderMessage
 } from '#lib/core/ports/storyModuleProviderPort.js';
+import {
+	contestBriefPromptLines,
+	withContestBriefPromptInput,
+	type ContestBriefPromptContext
+} from '#lib/story-modules/contestBriefPrompt.js';
 
-export const TROPE_MUTATION_LAB_PROMPT_VERSION = 'trope-mutation-lab.v4';
+export const TROPE_MUTATION_LAB_PROMPT_VERSION = 'trope-mutation-lab.v5';
 
 export const tropeMutationLabPrompt = {
 	system:
@@ -15,21 +20,26 @@ export const tropeMutationLabPrompt = {
 };
 
 export function buildTropeMutationLabProviderInput(
-	input: TropeMutationLabInput
+	input: TropeMutationLabInput,
+	context?: ContestBriefPromptContext
 ): SerializableProviderInput {
-	return {
-		contestGenre: input.contestGenre,
-		contestName: input.contestName,
-		mandatoryElements: input.mandatoryElements,
-		seedPremise: input.seedPremise,
-		emotionalPromise: input.emotionalPromise,
-		tabooLever: input.tabooLever,
-		riskTolerance: input.riskTolerance
-	};
+	return withContestBriefPromptInput(
+		{
+			contestGenre: input.contestGenre,
+			contestName: input.contestName,
+			mandatoryElements: input.mandatoryElements,
+			seedPremise: input.seedPremise,
+			emotionalPromise: input.emotionalPromise,
+			tabooLever: input.tabooLever,
+			riskTolerance: input.riskTolerance
+		},
+		context
+	);
 }
 
 export function buildTropeMutationLabProviderMessages(
-	input: TropeMutationLabInput
+	input: TropeMutationLabInput,
+	context?: ContestBriefPromptContext
 ): StoryModuleProviderMessage[] {
 	return [
 		{
@@ -37,6 +47,7 @@ export function buildTropeMutationLabProviderMessages(
 			content: [
 				tropeMutationLabPrompt.system,
 				`Prompt version: ${TROPE_MUTATION_LAB_PROMPT_VERSION}.`,
+				...contestBriefPromptLines(context),
 				'Return only valid JSON. Do not wrap the JSON in markdown.',
 				'Do not include comments, markdown, bullets outside JSON, or extra prose.',
 				'The expectedTrope must name a familiar genre doorway the target audience recognizes.',
@@ -82,7 +93,7 @@ export function buildTropeMutationLabProviderMessages(
 					2
 				),
 				'Input:',
-				JSON.stringify(buildTropeMutationLabProviderInput(input), null, 2)
+				JSON.stringify(buildTropeMutationLabProviderInput(input, context), null, 2)
 			].join('\n')
 		}
 	];

@@ -8,7 +8,9 @@ const staleAfter = '2026-06-05T16:00:00.000Z';
 const officialRulesWarning =
 	'Curated brief was refreshed from public sources; verify the current official rules before submitting.';
 
-export const contestBriefs: ContestBrief[] = [
+export const contestBriefSeedVersionId = 'seed-2026-05-29';
+
+const contestBriefSeed: Omit<ContestBrief, 'versionId'>[] = [
 	{
 		id: 'medieval-fantasy',
 		contestName: 'Medieval Fantasy Audio Serial',
@@ -191,3 +193,8 @@ export const contestBriefs: ContestBrief[] = [
 		}
 	}
 ];
+
+export const contestBriefs: ContestBrief[] = contestBriefSeed.map((brief) => ({
+	...brief,
+	versionId: contestBriefSeedVersionId
+}));
