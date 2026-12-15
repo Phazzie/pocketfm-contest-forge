@@ -10,9 +10,19 @@ import {
 import { randomUUID } from 'node:crypto';
 import { fail, redirect, type Actions } from '@sveltejs/kit';
 import { authActionHttpStatus } from '#lib/core/contracts/identityContract.js';
-import { consumeLiveRunQuota } from '#lib/application/consumeLiveRunQuota.js';
-import { pinLiveContestBrief } from '#lib/application/pinLiveContestBrief.js';
 import { resolveLiveRunAccess } from '#lib/application/resolveLiveRunAccess.js';
+import { advanceStoryRun } from '#lib/application/advanceStoryRun.js';
+import {
+	deleteSavedStoryRun,
+	listOwnedStoryRuns,
+	presentStoryRunLibrary,
+	readSavedStoryRun,
+	startStoryRun,
+	storyRunCookieName,
+	storyRunCookieOptions,
+	storyRunTokenCookieName,
+	writerRunFailure
+} from '#lib/application/startStoryRun.js';
 import {
 	readStudioDraft,
 	rememberStudioDraft,
@@ -25,7 +35,10 @@ import { RunLiveStoryStudio } from '#lib/application/runLiveStoryStudio.js';
 import { createStoryModuleProviderFromEnv } from '#lib/adapters/ai/storyModuleProviderFactory.js';
 import { postgresAccessQuotaFromEnv } from '#lib/adapters/persistence/postgresAccessQuota.js';
 import { postgresContestBriefStoreFromEnv } from '#lib/adapters/persistence/postgresContestBriefStore.js';
+import { postgresStoryRunFromEnv } from '#lib/adapters/persistence/postgresStoryRun.js';
 import { InMemoryContestResearchRepository } from '#lib/adapters/research/inMemoryContestResearchRepository.js';
+import { storyRunHasReadyStep, toStoryStudioRun } from '#lib/core/contracts/storyRunContract.js';
+import { storyStudioRunPlan } from '#lib/core/domain/storyStudioRunPlan.js';
 import type { ForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
 import { validateForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
 import type { StoryStudioResponse } from '#lib/core/contracts/storyStudioContract.js';
@@ -45,10 +58,12 @@ const LIVE_STORY_STUDIO_MIN_REMAINING_MS = 70_000;
 
 export async function load({
 	locals,
-	cookies
+	cookies,
+	url
 }: {
 	locals: App.Locals;
 	cookies: StudioDraftCookies;
+	url?: URL;
 }) {
 	const identity = await locals.identity.currentIdentity();
 	const studioDraft = takeStudioDraft(cookies);
@@ -62,6 +77,18 @@ export async function load({
 		throw new Error(`Default contest brief missing: ${defaultForgeRequest.contestId}.`);
 	}
 
+	const userId = identity.status === 'signed-in' ? identity.userId : null;
+	const openedRuns = postgresStoryRunFromEnv(DATABASE_URL);
+	const listed = await listOwnedStoryRuns(openedRuns, userId);
+	const library = presentStoryRunLibrary(openedRuns, 'port' in openedRuns ? listed : undefined);
+	const savedRun = await savedRunForPage({
+		opened: openedRuns,
+		userId,
+		cookies,
+		requestedRunId: url?.searchParams.get('run')?.trim(),
+		protocol: url?.protocol ?? 'http:'
+	});
+
 	return {
 		initialStudioRun: createInitialStoryStudioRun(brief),
 		initialStudioRuns,
@@ -71,17 +98,24 @@ export async function load({
 		liveModels: liveModelChoices,
 		quotaSubmissionId: randomUUID(),
 		identity,
-		studioDraft
+		studioDraft,
+		currentRun: savedRun?.studio ?? null,
+		savedRuns: library.status === 'ready' ? library.runs : [],
+		libraryStatus: library.status,
+		libraryMessage: library.status === 'unavailable' ? library.message : '',
+		canContinue: savedRun?.canContinue ?? false,
+		canDelete: savedRun?.canDelete ?? false
 	};
 }
 
 export const actions: Actions = {
-	runLiveStudio: async ({ request, getClientAddress, locals }) => {
+	runLiveStudio: async ({ request, getClientAddress, locals, cookies, url }) => {
 		const formData = await request.formData();
 		const submittedRequest = parseForgeRequest(formData);
 		const clientAddress = readClientAddress(getClientAddress);
+		const identity = await locals.identity.currentIdentity();
 		const access = resolveLiveRunAccess({
-			identity: await locals.identity.currentIdentity(),
+			identity,
 			clientAddress,
 			deniedAttemptKey: clientAddress ?? `unaddressed-${randomUUID()}`,
 			verifyAccessCode(clientKey) {
@@ -133,30 +167,114 @@ export const actions: Actions = {
 			return fail(400, liveActionData(submittedRequest, storyStudio));
 		}
 
-		const quotaFailure = await consumeLiveRunQuota({
-			openPort: () => postgresAccessQuotaFromEnv(DATABASE_URL),
-			clientKey: access.quotaKey,
-			idempotencyKey: stringValue(formData, 'quotaSubmissionId')
+		const started = await startStoryRun({
+			identity,
+			clientAddress,
+			deniedAttemptKey: clientAddress ?? `unaddressed-${randomUUID()}`,
+			verifyAccessCode(clientKey) {
+				return verifyLiveAiAccessCode({
+					configuredAccessCode: STORY_AI_ACCESS_CODE,
+					submittedAccessCode: stringValue(formData, 'accessCode'),
+					clientKey
+				});
+			},
+			quota: postgresAccessQuotaFromEnv(DATABASE_URL),
+			briefs: postgresContestBriefStoreFromEnv(DATABASE_URL),
+			runs: postgresStoryRunFromEnv(DATABASE_URL),
+			request: submittedRequest,
+			modelId: modelChoice.id,
+			provider: modelChoice.provider,
+			submissionKey: stringValue(formData, 'quotaSubmissionId')
 		});
 
-		if (quotaFailure) {
+		if (!started.ok) {
 			return fail(
-				statusForStoryStudioFailure(quotaFailure),
-				liveActionData(submittedRequest, quotaFailure)
+				statusForStoryStudioFailure(started.failure),
+				liveActionData(submittedRequest, started.failure)
 			);
 		}
 
-		const pinnedBrief = await pinLiveContestBrief({
-			openPort: () => postgresContestBriefStoreFromEnv(DATABASE_URL),
-			requestId: stringValue(formData, 'quotaSubmissionId'),
-			lane: submittedRequest.contestId
-		});
+		rememberStoryRunCookie(cookies, url.protocol, started.run.id, started.cookieToken);
+		const canContinue = storyRunHasReadyStep(started.run, storyStudioRunPlan);
+		return liveActionData(
+			submittedRequest,
+			{ success: true, data: started.studio },
+			{
+				canContinue,
+				canDelete: true,
+				chainAdvance: canContinue,
+				advanceTicket: randomUUID()
+			}
+		);
+	},
+	advanceStoryRun: async ({ cookies, locals }) => {
+		const identity = await locals.identity.currentIdentity();
+		const userId = identity.status === 'signed-in' ? identity.userId : null;
+		const opened = postgresStoryRunFromEnv(DATABASE_URL);
+		if (!('port' in opened)) {
+			return fail(503, {
+				storyStudio: writerRunFailure(opened.reason),
+				canContinue: false,
+				canDelete: false,
+				chainAdvance: false,
+				advanceTicket: ''
+			});
+		}
 
-		if (!pinnedBrief.ok) {
-			return fail(
-				statusForStoryStudioFailure(pinnedBrief.failure),
-				liveActionData(submittedRequest, pinnedBrief.failure)
-			);
+		const runId = cookies.get(storyRunCookieName);
+		const presentedToken = cookies.get(storyRunTokenCookieName) ?? null;
+		if (!runId) {
+			return fail(404, {
+				storyStudio: {
+					success: false as const,
+					error: {
+						code: 'CONTEST_NOT_FOUND' as const,
+						message: 'That saved run could not be found.'
+					}
+				},
+				canContinue: false,
+				canDelete: false,
+				chainAdvance: false,
+				advanceTicket: ''
+			});
+		}
+
+		const current = await readSavedStoryRun(opened.port, { runId, userId, presentedToken });
+		if (current.status !== 'stored') {
+			return fail(current.status === 'unavailable' ? 503 : 404, {
+				storyStudio:
+					current.status === 'unavailable'
+						? writerRunFailure(current.reason)
+						: {
+								success: false as const,
+								error: {
+									code: 'CONTEST_NOT_FOUND' as const,
+									message: 'That saved run could not be found.'
+								}
+							},
+				canContinue: false,
+				canDelete: false,
+				chainAdvance: false,
+				advanceTicket: ''
+			});
+		}
+
+		const modelChoice = findLiveModelChoice(current.run.modelId);
+		if (!modelChoice) {
+			return fail(400, {
+				submittedRequest: current.run.request,
+				storyStudio: {
+					success: false as const,
+					error: {
+						code: 'CONTRACT_INVALID' as const,
+						message: 'Choose a supported live model.'
+					}
+				},
+				canContinue: false,
+				canDelete: true,
+				chainAdvance: false,
+				advanceTicket: ''
+			});
 		}
 
 		const provider = createStoryModuleProviderFromEnv(
@@ -171,8 +289,8 @@ export const actions: Actions = {
 				timeoutMs: LIVE_STORY_STUDIO_PROVIDER_TIMEOUT_MS
 			}
 		);
-		const storyStudio = await new RunLiveStoryStudio(
-			research,
+		const studio = new RunLiveStoryStudio(
+			new InMemoryContestResearchRepository(),
 			provider,
 			defaultStoryModuleRegistry,
 			{
@@ -182,16 +300,81 @@ export const actions: Actions = {
 					providerTimeoutMs: LIVE_STORY_STUDIO_EXECUTOR_TIMEOUT_MS
 				}
 			}
-		).run(submittedRequest, pinnedBrief.pin);
+		);
+		const advanced = await advanceStoryRun({
+			runs: opened.port,
+			runId,
+			userId,
+			presentedToken,
+			budget: {
+				maxRunDurationMs: LIVE_STORY_STUDIO_MAX_RUN_DURATION_MS,
+				minimumRemainingMs: LIVE_STORY_STUDIO_MIN_REMAINING_MS
+			},
+			runStep: ({ run, stepId, budgetStartedAtMs }) =>
+				studio.runSavedStep({
+					artifactId: stepId,
+					request: run.request,
+					brief: run.brief,
+					artifacts: run.steps.map((step) => step.artifact),
+					budgetStartedAtMs
+				})
+		});
 
-		if (!storyStudio.success) {
-			return fail(
-				statusForStoryStudioFailure(storyStudio),
-				liveActionData(submittedRequest, storyStudio)
-			);
+		if (!advanced.ok) {
+			return fail(statusForStoryStudioFailure(advanced.failure), {
+				submittedRequest: current.run.request,
+				storyStudio: advanced.failure,
+				canContinue: false,
+				canDelete: true,
+				chainAdvance: false,
+				advanceTicket: ''
+			});
 		}
 
-		return liveActionData(submittedRequest, storyStudio);
+		return {
+			submittedRequest: advanced.run.request,
+			storyStudio: { success: true as const, data: advanced.studio },
+			nextQuotaSubmissionId: randomUUID(),
+			canContinue: advanced.canContinue,
+			canDelete: true,
+			chainAdvance: advanced.chain,
+			advanceTicket: advanced.chain ? randomUUID() : ''
+		};
+	},
+	deleteStoryRun: async ({ cookies, locals }) => {
+		const identity = await locals.identity.currentIdentity();
+		const userId = identity.status === 'signed-in' ? identity.userId : null;
+		const opened = postgresStoryRunFromEnv(DATABASE_URL);
+		const runId = cookies.get(storyRunCookieName);
+		const presentedToken = cookies.get(storyRunTokenCookieName) ?? null;
+		if (!runId || !('port' in opened)) {
+			return fail(404, {
+				storyStudio: {
+					success: false as const,
+					error: {
+						code: 'CONTEST_NOT_FOUND' as const,
+						message: 'That saved run could not be found.'
+					}
+				}
+			});
+		}
+
+		const deleted = await deleteSavedStoryRun(opened.port, { runId, userId, presentedToken });
+		if (deleted.status !== 'deleted') {
+			return fail(404, {
+				storyStudio: {
+					success: false as const,
+					error: {
+						code: 'CONTEST_NOT_FOUND' as const,
+						message: 'That saved run could not be found.'
+					}
+				}
+			});
+		}
+
+		cookies.delete(storyRunCookieName, { path: '/' });
+		cookies.delete(storyRunTokenCookieName, { path: '/' });
+		redirect(303, '/');
 	},
 	signIn: async (event) => authenticate(event, 'sign-in'),
 	signUp: async (event) => authenticate(event, 'sign-up'),
@@ -264,6 +447,8 @@ function statusForStoryStudioFailure(response: Extract<StoryStudioResponse, { su
 			return 503;
 		case 'BRIEF_STORE_UNAVAILABLE':
 			return 503;
+		case 'RUN_STORE_UNAVAILABLE':
+			return 503;
 		case 'RATE_LIMITED':
 			return 429;
 		case 'CONTEST_NOT_FOUND':
@@ -318,15 +503,70 @@ function readClientAddress(getClientAddress: () => string): string | undefined {
 
 function liveActionData(
 	submittedRequest: ForgeRequest,
-	storyStudio: StoryStudioResponse
+	storyStudio: StoryStudioResponse,
+	run: {
+		canContinue?: boolean;
+		canDelete?: boolean;
+		chainAdvance?: boolean;
+		advanceTicket?: string;
+	} = {}
 ): {
 	submittedRequest: ForgeRequest;
 	storyStudio: StoryStudioResponse;
 	nextQuotaSubmissionId: string;
+	canContinue: boolean;
+	canDelete: boolean;
+	chainAdvance: boolean;
+	advanceTicket: string;
 } {
 	return {
 		submittedRequest,
 		storyStudio,
-		nextQuotaSubmissionId: randomUUID()
+		nextQuotaSubmissionId: randomUUID(),
+		canContinue: run.canContinue ?? false,
+		canDelete: run.canDelete ?? false,
+		chainAdvance: run.chainAdvance ?? false,
+		advanceTicket: run.advanceTicket ?? ''
+	};
+}
+
+function rememberStoryRunCookie(
+	cookies: StudioDraftCookies,
+	protocol: string,
+	runId: string,
+	cookieToken: string | undefined
+) {
+	const options = storyRunCookieOptions(protocol);
+	cookies.set(storyRunCookieName, runId, options);
+	if (cookieToken) cookies.set(storyRunTokenCookieName, cookieToken, options);
+}
+
+async function savedRunForPage(input: {
+	opened: ReturnType<typeof postgresStoryRunFromEnv>;
+	userId: string | null;
+	cookies: StudioDraftCookies;
+	requestedRunId: string | undefined;
+	protocol: string;
+}) {
+	if (!('port' in input.opened)) return undefined;
+	const cookieRunId = input.cookies.get(storyRunCookieName);
+	const presentedToken = input.cookies.get(storyRunTokenCookieName) ?? null;
+	const runId = input.userId && input.requestedRunId ? input.requestedRunId : cookieRunId;
+	if (!runId) return undefined;
+
+	const stored = await readSavedStoryRun(input.opened.port, {
+		runId,
+		userId: input.userId,
+		presentedToken
+	});
+	if (stored.status !== 'stored') return undefined;
+	if (input.userId && input.requestedRunId && input.requestedRunId !== cookieRunId) {
+		rememberStoryRunCookie(input.cookies, input.protocol, stored.run.id, undefined);
+	}
+
+	return {
+		studio: toStoryStudioRun(stored.run),
+		canContinue: storyRunHasReadyStep(stored.run, storyStudioRunPlan),
+		canDelete: true
 	};
 }

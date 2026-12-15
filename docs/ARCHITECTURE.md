@@ -55,9 +55,12 @@ constructs a provider. It then asks `pinLiveContestBrief` to pin the current con
 implement the same ports for tests. A missing `DATABASE_URL` leaves both ports unset, so the live
 action returns unavailable and the home page still renders the locked studio from the May 29, 2026
 seed. That seed is version `seed-2026-05-29` and is stale after June 5, 2026. The page shows the
-version id and that staleness. The pinned id is what the next slice can store on a saved run. This
-slice does not write run or step rows, and it does not fetch or refresh a brief. Private env values
-are passed to the provider adapter without exposing them to the browser.
+version id and that staleness. The pinned id is stored on the saved run. Starting a run writes that run and one step per artifact,
+then returns without calling a model. A later request leases ready steps, runs at most one wave
+through `RunLiveStoryStudio.runSavedStep`, and saves the result only while the lease is still held.
+Opening the run does not charge quota. Private env values
+are passed to the provider adapter without exposing them to the browser. This slice does not fetch
+or refresh a brief.
 
 Live story state is built from the seed and from accepted module output. It does not invent an
 antagonist or a crown plot. Fields the seed does not supply stay unknown. The model input for each

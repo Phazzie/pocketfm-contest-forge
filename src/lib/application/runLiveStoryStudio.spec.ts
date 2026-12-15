@@ -222,6 +222,37 @@ describe('run live story studio', () => {
 		expect(provider.requests.map((request) => request.moduleId)).toEqual(['cold-open-lab']);
 	});
 
+	it('does not call the provider when a saved step mechanism is deselected', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(validColdOpenOutput))
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		if (!brief) throw new Error('missing brief');
+		const studio = new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{
+				now: () => new Date(requestedAt)
+			}
+		);
+		const artifact = await studio.runSavedStep({
+			artifactId: 'cold-open-lab',
+			request: {
+				...defaultForgeRequest,
+				selectedMechanisms: defaultForgeRequest.selectedMechanisms.filter(
+					(id) => id !== 'cold-open-split-test'
+				)
+			},
+			brief,
+			artifacts: []
+		});
+
+		expect(artifact.status).toBe('locked');
+		expect(provider.requests).toHaveLength(0);
+	});
+
 	it('locks all live modules without provider calls when no live mechanisms are selected', async () => {
 		const provider = new FakeStoryModuleProvider(
 			providerSuccess(JSON.stringify(validColdOpenOutput))
