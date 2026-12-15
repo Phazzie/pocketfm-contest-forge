@@ -2,6 +2,7 @@
 
 import {
 	storyRunAllowsViewer,
+	storyRunTokensMatch,
 	storyRunStatusFromSteps,
 	toStoryRunSummary,
 	type SavedStoryRun,
@@ -23,25 +24,42 @@ import type {
 	StoryRunReleaseCommand,
 	StoryRunSaveResult,
 	StoryRunSaveStepCommand,
+	StoryRunStartAccess,
+	StoryRunStartResult,
 	StoryRunStoreResult
 } from '#lib/core/ports/storyRunPort.js';
 
 export class InMemoryStoryRun implements StoryRunPort {
 	private readonly byId = new Map<string, SavedStoryRun>();
 	private readonly bySubmission = new Map<string, string>();
+	private readonly tokenById = new Map<string, string>();
 
-	async start(run: SavedStoryRun): Promise<StoryRunStoreResult> {
+	async start(run: SavedStoryRun, access: StoryRunStartAccess): Promise<StoryRunStartResult> {
 		const existingId = this.bySubmission.get(run.submissionKey);
 		if (existingId) {
 			const existing = this.byId.get(existingId);
-			if (!existing) return { status: 'unavailable', reason: 'store-unreachable' };
+			const token = this.tokenById.get(existingId);
+			if (!existing || !token) return { status: 'unavailable', reason: 'store-unreachable' };
 			if (!sameOwner(existing, run)) return { status: 'unavailable', reason: 'store-unreachable' };
-			return { status: 'stored', run: cloneRun(existing) };
+			if (existing.steps.length === 0 && run.steps.length > 0) {
+				existing.steps = cloneRun(run).steps;
+				existing.status = storyRunStatusFromSteps(existing.steps);
+			}
+			if (existing.ownerUserId) return { status: 'stored', run: cloneRun(existing) };
+			if (
+				access.presentedToken &&
+				existing.cookieTokenHash &&
+				storyRunTokensMatch(existing.cookieTokenHash, access.presentedToken)
+			) {
+				return { status: 'stored', run: cloneRun(existing) };
+			}
+			return { status: 'credential', runId: existing.id, cookieToken: token };
 		}
 
 		const stored = cloneRun(run);
 		this.byId.set(stored.id, stored);
 		this.bySubmission.set(stored.submissionKey, stored.id);
+		this.tokenById.set(stored.id, access.cookieToken);
 		return { status: 'stored', run: cloneRun(stored) };
 	}
 
@@ -128,6 +146,7 @@ export class InMemoryStoryRun implements StoryRunPort {
 		if (!run) return { status: 'not-found' };
 		this.byId.delete(run.id);
 		this.bySubmission.delete(run.submissionKey);
+		this.tokenById.delete(run.id);
 		return { status: 'deleted' };
 	}
 

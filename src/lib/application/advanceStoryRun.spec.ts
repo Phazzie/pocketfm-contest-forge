@@ -271,6 +271,37 @@ describe('advance story run', () => {
 		expect(coldOpen?.artifact.result).toBeUndefined();
 	});
 
+	it('does not report success when saving the advanced step is unavailable', async () => {
+		const quota = new InMemoryAccessQuota();
+		const runs = new InMemoryStoryRun();
+		const started = await startFor(quota, runs, defaultForgeRequest);
+		const failingRuns = {
+			start: runs.start.bind(runs),
+			read: runs.read.bind(runs),
+			list: runs.list.bind(runs),
+			lease: runs.lease.bind(runs),
+			releaseStep: runs.releaseStep.bind(runs),
+			delete: runs.delete.bind(runs),
+			async saveStep() {
+				return { status: 'unavailable' as const, reason: 'store-unreachable' as const };
+			}
+		};
+		const advanced = await advanceStoryRun({
+			runs: failingRuns,
+			runId: started.runId,
+			userId,
+			presentedToken: started.cookieToken ?? null,
+			budget,
+			nowMs: () => now.getTime(),
+			runStep: async ({ stepId }) => accepted(stepId, 'generated prose that was not saved')
+		});
+
+		expect(advanced.ok).toBe(false);
+		if (advanced.ok) return;
+		expect(advanced.failure.error.code).toBe('RUN_STORE_UNAVAILABLE');
+		expect(JSON.stringify(advanced.failure)).not.toContain('generated prose that was not saved');
+	});
+
 	it('shrinks the wave when the budget can hold only one ready step', async () => {
 		const quota = new InMemoryAccessQuota();
 		const runs = new InMemoryStoryRun();
@@ -322,7 +353,9 @@ async function startFor(
 		...(plan ? { plan } : {}),
 		now
 	});
-	if (!started.ok) throw new Error(started.failure.error.message);
+	if (!started.ok || !started.exposed) {
+		throw new Error(started.ok ? 'missing stored run' : started.failure.error.message);
+	}
 	return started;
 }
 

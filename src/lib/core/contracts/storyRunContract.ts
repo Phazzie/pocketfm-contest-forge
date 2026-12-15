@@ -22,6 +22,7 @@ import {
 } from '#lib/core/domain/storyStudioRunPlan.js';
 
 export const storyRunWaveMaxSteps = 2;
+export const storyRunLibraryLimit = 24;
 
 export const storyRunStepStatuses = [
 	'pending',
@@ -108,7 +109,7 @@ export function createInitialStoryRunSteps(
 	request: ForgeRequest,
 	plan: readonly StoryStudioRunPlanStep[]
 ): SavedStoryRunStep[] {
-	return plan.map((step) => {
+	const steps = plan.map((step) => {
 		if (step.availability === 'not-shipped') {
 			return storedStep(step, 'locked', notShippedArtifact(step));
 		}
@@ -119,6 +120,8 @@ export function createInitialStoryRunSteps(
 
 		return storedStep(step, 'pending', waitingArtifact(step));
 	});
+
+	return lockStepsBehindLockedDependencies(steps, plan);
 }
 
 export function readyStoryRunStepIds(
@@ -225,6 +228,57 @@ export function isStoryStudioArtifactStatus(value: string): value is StoryStudio
 
 export function isStoryRunStepStatus(value: string): value is StoryRunStepStatus {
 	return storyRunStepStatuses.includes(value as StoryRunStepStatus);
+}
+
+function lockStepsBehindLockedDependencies(
+	steps: SavedStoryRunStep[],
+	plan: readonly StoryStudioRunPlanStep[]
+): SavedStoryRunStep[] {
+	const byId = new Map(steps.map((step) => [step.id, step]));
+	let changed = true;
+
+	while (changed) {
+		changed = false;
+		for (const planned of plan) {
+			const step = byId.get(planned.id);
+			if (!step || step.status !== 'pending') continue;
+			const blocking = planned.dependsOn
+				.map((dependency) => byId.get(dependency))
+				.find((dependency) => dependency?.status === 'locked');
+			if (!blocking) continue;
+			byId.set(
+				planned.id,
+				storedStep(planned, 'locked', blockedByDependencyArtifact(planned, blocking))
+			);
+			changed = true;
+		}
+	}
+
+	return plan.flatMap((planned) => {
+		const step = byId.get(planned.id);
+		return step ? [step] : [];
+	});
+}
+
+function blockedByDependencyArtifact(
+	step: StoryStudioRunPlanStep,
+	blocking: SavedStoryRunStep
+): StoryStudioArtifact {
+	const label = storyStudioArtifactLabels[step.id];
+	return {
+		id: step.id,
+		label,
+		status: 'locked',
+		summary: `${label} is locked because ${blocking.artifact.label} is locked and cannot be accepted.`,
+		issues: [],
+		wave: step.wave,
+		availability: 'live',
+		nextAction: {
+			label: 'Dependency is off',
+			reason: `${blocking.artifact.label} stays locked, so this step does not wait forever and does not call a model.`,
+			retryable: false
+		}
+	};
 }
 
 function storedStep(

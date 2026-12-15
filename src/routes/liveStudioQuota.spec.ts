@@ -62,6 +62,8 @@ describe('live studio quota wiring', () => {
 		expect(loadSource).toContain('currentIdentity');
 		expect(loadSource).not.toContain('@supabase');
 		expect(loadSource).toContain('postgresStoryRunFromEnv');
+		expect(loadSource).toContain('currentRunRequest');
+		expect(loadSource).toContain('currentRunModel');
 		expect(startSource).toContain('postgresAccessQuotaFromEnv(DATABASE_URL)');
 		expect(startSource).toContain('startStoryRun');
 		expect(startSource).not.toContain('createStoryModuleProviderFromEnv');
@@ -82,6 +84,11 @@ describe('live studio quota wiring', () => {
 		expect(advanceSource).toContain('runSavedStep');
 		expect(advanceSource).not.toContain('consumeLiveRunQuota');
 		expect(advanceSource).not.toContain('postgresAccessQuotaFromEnv');
+		expect(advanceSource).toContain("stringValue(formData, 'runId')");
+		expect(advanceSource).not.toContain('cookies.get(storyRunCookieName)');
+		const page = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+		expect(page).toContain('data.currentRunRequest');
+		expect(page).toContain('name="runId"');
 
 		const panel = readFileSync(
 			new URL('../lib/components/story-studio/SeedPanel.svelte', import.meta.url),

@@ -230,8 +230,9 @@ live Supabase credentials. The route wires `AccessQuotaPort` to ordinary Postgre
 charge, the action pins the current brief through `ContestBriefStorePort`, writes the run, and
 returns without calling a model. A later advance request runs one wave. The action returns
 `QUOTA_STORE_UNAVAILABLE`, `BRIEF_STORE_UNAVAILABLE`, or `RUN_STORE_UNAVAILABLE` and does not call a
-model when the URL is missing, when the run table is missing, when the client rejects the connection
-string while it is constructed, or when the quota, brief, or run statement cannot be completed.
+model when the URL is missing or the run table is missing. A writer request does not create the run
+tables. It also fails when the client rejects the connection string while it is constructed, or when
+the quota, brief, or run statement cannot be completed.
 Construction runs inside that same failure boundary, so the submitted story stays on the form. The quota port returns an explicit unavailable result. Operators get the exception in the server log. The writer still sees the unavailable message. A missing client address does not charge the shared unknown-client key. Each form submission carries an idempotency key so a lost response does not charge the hour twice. The access code comparison uses a fixed-length SHA-256 digest and `timingSafeEqual`. Failed
 access-code attempts still use a per-process limiter. The action returns a `StoryStudioResponse`
 for the UI to render. Provider failures remain visible as failed or locked story artifacts; the

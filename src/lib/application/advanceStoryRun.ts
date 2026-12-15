@@ -36,7 +36,7 @@ export interface AdvanceStoryRunResultOk {
 
 export type AdvanceStoryRunResult =
 	| AdvanceStoryRunResultOk
-	| { ok: false; failure: LiveRunFailure };
+	| { ok: false; failure: LiveRunFailure; run?: SavedStoryRun };
 
 export async function advanceStoryRun(input: {
 	runs: StoryRunPort;
@@ -118,6 +118,9 @@ export async function advanceStoryRun(input: {
 				leaseOwner,
 				nowMs: nowMs()
 			});
+			if (released.status === 'unavailable') {
+				return { ok: false, failure: writerRunFailure(released.reason), run: latest };
+			}
 			if (released.status === 'saved') latest = released.run;
 			continue;
 		}
@@ -151,6 +154,19 @@ export async function advanceStoryRun(input: {
 			nowMs: nowMs(),
 			artifact
 		});
+		if (saved.status === 'unavailable') {
+			return { ok: false, failure: writerRunFailure(saved.reason), run: latest };
+		}
+		if (saved.status === 'not-found') {
+			return {
+				ok: false,
+				failure: {
+					success: false,
+					error: { code: 'CONTEST_NOT_FOUND', message: 'That saved run could not be found.' }
+				},
+				run: latest
+			};
+		}
 		if (saved.status === 'saved') {
 			latest = saved.run;
 			advancedStepIds.push(stepId);

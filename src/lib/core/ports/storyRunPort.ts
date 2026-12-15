@@ -45,6 +45,15 @@ export type StoryRunStoreResult =
 	| { status: 'not-found' }
 	| { status: 'unavailable'; reason: StoryRunFailureReason; cause?: unknown };
 
+export interface StoryRunStartAccess {
+	cookieToken: string;
+	presentedToken: string | null;
+}
+
+export type StoryRunStartResult =
+	| Extract<StoryRunStoreResult, { status: 'stored' | 'unavailable' }>
+	| { status: 'credential'; runId: string; cookieToken: string };
+
 export type StoryRunListResult =
 	| { status: 'listed'; runs: StoryRunSummary[] }
 	| { status: 'unavailable'; reason: StoryRunFailureReason; cause?: unknown };
@@ -66,7 +75,7 @@ export type StoryRunDeleteResult =
 	| { status: 'unavailable'; reason: StoryRunFailureReason; cause?: unknown };
 
 export interface StoryRunPort {
-	start(run: SavedStoryRun): Promise<StoryRunStoreResult>;
+	start(run: SavedStoryRun, access: StoryRunStartAccess): Promise<StoryRunStartResult>;
 	read(query: StoryRunAccessQuery): Promise<StoryRunStoreResult>;
 	list(query: StoryRunListQuery): Promise<StoryRunListResult>;
 	lease(command: StoryRunLeaseCommand): Promise<StoryRunLeaseResult>;

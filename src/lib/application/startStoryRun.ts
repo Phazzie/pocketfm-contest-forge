@@ -69,13 +69,77 @@ export function storyRunCookieOptions(protocol: string): {
 	};
 }
 
+export interface StoryRunCredential {
+	runId: string;
+	token: string;
+}
+
+export const storyRunCookieLimit = 20;
+
+export function parseStoryRunCredentials(
+	runCookie: string | undefined,
+	tokenCookie?: string
+): StoryRunCredential[] {
+	if (!runCookie?.trim()) return [];
+	if (!runCookie.includes('.')) {
+		if (!tokenCookie?.trim()) return [];
+		return [{ runId: runCookie.trim(), token: tokenCookie.trim() }];
+	}
+
+	return runCookie.split(',').flatMap((entry) => {
+		const trimmed = entry.trim();
+		const dot = trimmed.indexOf('.');
+		if (dot <= 0) return [];
+		const runId = trimmed.slice(0, dot);
+		const token = trimmed.slice(dot + 1);
+		if (!runId || !token) return [];
+		return [{ runId, token }];
+	});
+}
+
+export function storyRunCredentialCookie(
+	existing: string | undefined,
+	tokenCookie: string | undefined,
+	runId: string,
+	token: string
+): string {
+	const credentials = parseStoryRunCredentials(existing, tokenCookie).filter(
+		(credential) => credential.runId !== runId
+	);
+	credentials.push({ runId, token });
+	return credentials
+		.slice(-storyRunCookieLimit)
+		.map((credential) => `${credential.runId}.${credential.token}`)
+		.join(',');
+}
+
+export function storyRunCredentialCookieWithout(
+	existing: string | undefined,
+	tokenCookie: string | undefined,
+	runId: string
+): string {
+	return parseStoryRunCredentials(existing, tokenCookie)
+		.filter((credential) => credential.runId !== runId)
+		.map((credential) => `${credential.runId}.${credential.token}`)
+		.join(',');
+}
+
 export type StartStoryRunResult =
 	| {
 			ok: true;
+			exposed: true;
+			replayed: boolean;
+			runId: string;
+			cookieToken: string | undefined;
 			run: SavedStoryRun;
 			studio: StoryStudioRun;
-			cookieToken: string | undefined;
-			replayed: boolean;
+	  }
+	| {
+			ok: true;
+			exposed: false;
+			replayed: true;
+			runId: string;
+			cookieToken: string;
 	  }
 	| { ok: false; failure: LiveRunFailure; submittedRequest: ForgeRequest };
 
@@ -96,6 +160,7 @@ export async function startStoryRun(input: {
 	modelId: string;
 	provider: string;
 	submissionKey: string | undefined;
+	presentedToken?: string | null;
 	plan?: readonly StoryStudioRunPlanStep[];
 	now?: Date;
 	createId?: () => string;
@@ -177,22 +242,32 @@ export async function startStoryRun(input: {
 	};
 
 	try {
-		const stored = await input.runs.port.start(proposed);
+		const stored = await input.runs.port.start(proposed, {
+			cookieToken,
+			presentedToken: input.presentedToken ?? null
+		});
 		if (stored.status === 'unavailable') {
 			if (stored.cause !== undefined) (input.log ?? logRunFailure)(stored.cause);
 			return { ok: false, submittedRequest, failure: writerRunFailure(stored.reason) };
 		}
-		if (stored.status === 'not-found') {
-			return { ok: false, submittedRequest, failure: writerRunFailure('store-unreachable') };
+		if (stored.status === 'credential') {
+			return {
+				ok: true,
+				exposed: false,
+				replayed: true,
+				runId: stored.runId,
+				cookieToken: stored.cookieToken
+			};
 		}
 
-		const replayed = stored.run.id !== proposed.id;
 		return {
 			ok: true,
+			exposed: true,
+			replayed: stored.run.id !== proposed.id,
+			runId: stored.run.id,
 			run: stored.run,
 			studio: toStoryStudioRun(stored.run, now),
-			cookieToken: replayed ? undefined : cookieToken,
-			replayed
+			cookieToken
 		};
 	} catch (cause) {
 		(input.log ?? logRunFailure)(cause);
@@ -205,6 +280,23 @@ export async function readSavedStoryRun(
 	query: StoryRunAccessQuery
 ): Promise<StoryRunStoreResult> {
 	return port.read(query);
+}
+
+export function storyRunDeleteOutcome(
+	result: StoryRunDeleteResult
+): { ok: true } | { ok: false; httpStatus: number; failure: LiveRunFailure } {
+	if (result.status === 'deleted') return { ok: true };
+	if (result.status === 'unavailable') {
+		return { ok: false, httpStatus: 503, failure: writerRunFailure(result.reason) };
+	}
+	return {
+		ok: false,
+		httpStatus: 404,
+		failure: {
+			success: false,
+			error: { code: 'CONTEST_NOT_FOUND', message: 'That saved run could not be found.' }
+		}
+	};
 }
 
 export async function deleteSavedStoryRun(

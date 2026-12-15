@@ -39,7 +39,10 @@ describe('story run contract', () => {
 			status: 'locked',
 			artifact: { availability: 'live', status: 'locked' }
 		});
-		expect(byId.get('binge-debt-ledger')?.status).toBe('pending');
+		expect(byId.get('binge-debt-ledger')?.status).toBe('locked');
+		expect(byId.get('binge-debt-ledger')?.artifact.summary).toContain('Cold open lab');
+		expect(byId.get('cliffhanger-futures')?.status).toBe('locked');
+		expect(byId.get('council-review')?.status).toBe('locked');
 		expect(byId.get('cold-open-lab')?.artifact.provenance).toBeUndefined();
 	});
 

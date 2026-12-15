@@ -9,10 +9,14 @@ import { parseContestBrief } from '#lib/core/contracts/contestBriefStoreContract
 import {
 	isContestGenre,
 	isMechanismId,
-	type ForgeRequest
+	type ForgeRequest,
+	type StoryModulePlanProvenance,
+	type StoryModulePlanResult
 } from '#lib/core/contracts/contestForgeContract.js';
 import {
 	hashStoryRunCookieToken,
+	storyRunLibraryLimit,
+	storyRunTokensMatch,
 	isKnownStoryRunArtifactId,
 	isStoryRunStepStatus,
 	isStoryStudioArtifactStatus,
@@ -35,26 +39,58 @@ import type {
 	StoryRunReleaseCommand,
 	StoryRunSaveResult,
 	StoryRunSaveStepCommand,
+	StoryRunStartAccess,
+	StoryRunStartResult,
 	StoryRunStoreResult
 } from '#lib/core/ports/storyRunPort.js';
 
-export const insertStoryRunStatement = `
-INSERT INTO story_runs (
-  id,
-  submission_key,
-  owner_user_id,
-  cookie_token_hash,
-  model_id,
-  provider,
-  pinned_brief_version_id,
-  brief_json,
-  request_json,
-  status,
-  created_at
+export const insertStoryRunWithStepsStatement = `
+WITH inserted AS (
+  INSERT INTO story_runs (
+    id,
+    submission_key,
+    owner_user_id,
+    cookie_token_hash,
+    cookie_token,
+    model_id,
+    provider,
+    pinned_brief_version_id,
+    brief_json,
+    request_json,
+    status,
+    created_at
+  )
+  VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9::jsonb, $10::jsonb, $11, $12)
+  ON CONFLICT (submission_key) DO NOTHING
+  RETURNING id
+),
+written AS (
+  INSERT INTO story_run_steps (
+    run_id,
+    position,
+    artifact_id,
+    status,
+    attempt,
+    artifact_json
+  )
+  SELECT
+    inserted.id,
+    step.position,
+    step.artifact_id,
+    step.status,
+    step.attempt,
+    step.artifact_json
+  FROM inserted
+  CROSS JOIN jsonb_to_recordset($13::jsonb) AS step(
+    position integer,
+    artifact_id text,
+    status text,
+    attempt integer,
+    artifact_json jsonb
+  )
+  RETURNING run_id
 )
-VALUES ($1, $2, $3, $4, $5, $6, $7, $8::jsonb, $9::jsonb, $10, $11)
-ON CONFLICT (submission_key) DO NOTHING
-RETURNING id
+SELECT id FROM inserted
 `.trim();
 
 export const insertStoryRunStepsStatement = `
@@ -121,16 +157,40 @@ GROUP BY run.id
 `.trim();
 
 export const readStoryRunBySubmissionStatement = `
-SELECT id, owner_user_id
+SELECT id, owner_user_id, cookie_token_hash, cookie_token
 FROM story_runs
 WHERE submission_key = $1
 `.trim();
 
+export const countStoryRunStepsStatement = `
+SELECT COUNT(*)::int AS step_count
+FROM story_run_steps
+WHERE run_id = $1
+`.trim();
+
 export const listStoryRunsStatement = `
-SELECT id, request_json, pinned_brief_version_id, status, created_at
-FROM story_runs
-WHERE owner_user_id = $1
-ORDER BY created_at ASC
+SELECT
+  run.id,
+  run.request_json,
+  run.pinned_brief_version_id,
+  run.created_at,
+  CASE
+    WHEN COUNT(step.artifact_id) FILTER (WHERE step.status <> 'locked') > 0
+      AND COUNT(step.artifact_id) FILTER (WHERE step.status <> 'locked') =
+        COUNT(step.artifact_id) FILTER (WHERE step.status = 'accepted')
+      THEN 'complete'
+    WHEN COUNT(step.artifact_id) FILTER (WHERE step.status IN ('failed', 'rejected')) > 0
+      THEN 'needs-writer'
+    WHEN COUNT(step.artifact_id) FILTER (WHERE step.status IN ('accepted', 'running')) > 0
+      THEN 'advancing'
+    ELSE 'started'
+  END AS status
+FROM story_runs AS run
+LEFT JOIN story_run_steps AS step ON step.run_id = run.id
+WHERE run.owner_user_id = $1
+GROUP BY run.id
+ORDER BY run.created_at ASC
+LIMIT $2
 `.trim();
 
 export const leaseStoryRunStepsStatement = `
@@ -139,7 +199,8 @@ SET
   status = 'running',
   attempt = step.attempt + 1,
   lease_owner = $4,
-  lease_expires_at_ms = $5
+  lease_expires_at_ms = $5,
+  artifact_json = jsonb_set(step.artifact_json, '{status}', '"running"'::jsonb, true)
 FROM story_runs AS run
 WHERE step.run_id = run.id
   AND run.id = $1
@@ -250,6 +311,7 @@ CREATE TABLE IF NOT EXISTS story_runs (
   submission_key text NOT NULL UNIQUE,
   owner_user_id text,
   cookie_token_hash text,
+  cookie_token text,
   model_id text NOT NULL,
   provider text NOT NULL,
   pinned_brief_version_id text NOT NULL,
@@ -274,9 +336,15 @@ CREATE TABLE IF NOT EXISTS story_run_steps (
 )
 `.trim();
 
+export const ensureStoryRunOwnerIndexStatement = `
+CREATE INDEX IF NOT EXISTS story_runs_owner_created_idx
+ON story_runs (owner_user_id, created_at)
+`.trim();
+
 export const ensureStoryRunSchemaStatements = [
 	ensureStoryRunSchemaStatement,
-	ensureStoryRunStepsSchemaStatement
+	ensureStoryRunStepsSchemaStatement,
+	ensureStoryRunOwnerIndexStatement
 ];
 
 const portsByUrl = new Map<string, StoryRunPort>();
@@ -284,25 +352,24 @@ const portsByUrl = new Map<string, StoryRunPort>();
 export class PostgresStoryRun implements StoryRunPort {
 	constructor(private readonly client: PostgresQueryClient) {}
 
-	async start(run: SavedStoryRun): Promise<StoryRunStoreResult> {
+	async start(run: SavedStoryRun, access: StoryRunStartAccess): Promise<StoryRunStartResult> {
 		try {
-			const inserted = await this.query(insertStoryRunStatement, [
+			const inserted = await this.query(insertStoryRunWithStepsStatement, [
 				run.id,
 				run.submissionKey,
 				run.ownerUserId,
 				run.cookieTokenHash,
+				access.cookieToken,
 				run.modelId,
 				run.provider,
 				run.pinnedBriefVersionId,
 				JSON.stringify(run.brief),
 				JSON.stringify(run.request),
 				run.status,
-				run.createdAt
+				run.createdAt,
+				JSON.stringify(stepRecords(run))
 			]);
-			if (inserted.rows.length === 1) {
-				await this.query(insertStoryRunStepsStatement, [run.id, JSON.stringify(stepRecords(run))]);
-				return { status: 'stored', run };
-			}
+			if (inserted.rows.length === 1) return { status: 'stored', run };
 
 			const existing = await this.query(readStoryRunBySubmissionStatement, [run.submissionKey]);
 			const row = existing.rows[0];
@@ -310,10 +377,23 @@ export class PostgresStoryRun implements StoryRunPort {
 			if (!isRecord(row) || storedOwner !== run.ownerUserId || typeof row.id !== 'string') {
 				return { status: 'unavailable', reason: 'store-unreachable' };
 			}
-			const replay = await this.query(readStoryRunForOwnerStatement, [row.id, run.ownerUserId]);
-			const stored = runFromRow(replay.rows[0]);
-			if (!stored) return { status: 'unavailable', reason: 'store-unreachable' };
-			return { status: 'stored', run: stored };
+			await this.repairEmptySteps(row.id, run);
+			if (storedOwner) {
+				const replay = await this.query(readStoryRunForOwnerStatement, [row.id, storedOwner]);
+				const stored = runFromRow(replay.rows[0]);
+				if (!stored) return { status: 'unavailable', reason: 'store-unreachable' };
+				return { status: 'stored', run: stored };
+			}
+			const hash = typeof row.cookie_token_hash === 'string' ? row.cookie_token_hash : '';
+			const token = typeof row.cookie_token === 'string' ? row.cookie_token : '';
+			if (access.presentedToken && hash && storyRunTokensMatch(hash, access.presentedToken)) {
+				const replay = await this.query(readStoryRunForOwnerStatement, [row.id, null]);
+				const stored = runFromRow(replay.rows[0]);
+				if (!stored) return { status: 'unavailable', reason: 'store-unreachable' };
+				return { status: 'stored', run: stored };
+			}
+			if (!token) return { status: 'unavailable', reason: 'store-unreachable' };
+			return { status: 'credential', runId: row.id, cookieToken: token };
 		} catch (cause) {
 			return unavailable(cause);
 		}
@@ -334,7 +414,7 @@ export class PostgresStoryRun implements StoryRunPort {
 	async list(query: StoryRunListQuery): Promise<StoryRunListResult> {
 		if (!query.userId) return { status: 'listed', runs: [] };
 		try {
-			const result = await this.query(listStoryRunsStatement, [query.userId]);
+			const result = await this.query(listStoryRunsStatement, [query.userId, storyRunLibraryLimit]);
 			const runs = [];
 			for (const row of result.rows) {
 				const summary = summaryFromRow(row);
@@ -448,28 +528,21 @@ export class PostgresStoryRun implements StoryRunPort {
 		}
 	}
 
+	private async repairEmptySteps(runId: string, proposed: SavedStoryRun): Promise<void> {
+		if (proposed.steps.length === 0) return;
+		const counted = await this.query(countStoryRunStepsStatement, [runId]);
+		const row = counted.rows[0];
+		const stepCount = isRecord(row) ? finiteNumber(row.step_count) : undefined;
+		if (stepCount === undefined || stepCount > 0) return;
+		await this.query(insertStoryRunStepsStatement, [runId, JSON.stringify(stepRecords(proposed))]);
+	}
+
 	private async query(statement: string, parameters: readonly unknown[]) {
 		try {
 			return await this.client.query(statement, parameters);
 		} catch (error) {
-			if (!isUndefinedTable(error)) throw error;
-			await this.ensureSchema();
-			try {
-				return await this.client.query(statement, parameters);
-			} catch (retryError) {
-				if (isUndefinedTable(retryError)) throw runTableMissing(retryError);
-				throw retryError;
-			}
-		}
-	}
-
-	private async ensureSchema(): Promise<void> {
-		for (const statement of ensureStoryRunSchemaStatements) {
-			try {
-				await this.client.query(statement, []);
-			} catch (error) {
-				if (!isConcurrentSchemaCreation(error)) throw error;
-			}
+			if (isUndefinedTable(error)) throw runTableMissing(error);
+			throw error;
 		}
 	}
 }
@@ -683,7 +756,88 @@ function parseArtifact(value: unknown): StoryStudioArtifact | undefined {
 			retryable: value.nextAction.retryable === true
 		};
 	}
+	const result = parsePlanResult(value.result);
+	if (result) artifact.result = result;
+	const provenance = parseProvenance(value.provenance);
+	if (provenance) artifact.provenance = provenance;
 	return artifact;
+}
+
+function parsePlanResult(value: unknown): StoryModulePlanResult | undefined {
+	if (!isRecord(value)) return undefined;
+	const provenance = parseProvenance(value.provenance);
+	const status = value.status;
+	const moduleId = text(value.moduleId);
+	const label = text(value.label);
+	const category = text(value.category);
+	const summary = text(value.summary);
+	if (
+		!provenance ||
+		(status !== 'success' && status !== 'partial' && status !== 'failed') ||
+		!moduleId ||
+		!label ||
+		!category ||
+		summary === undefined
+	) {
+		return undefined;
+	}
+	const result: StoryModulePlanResult = {
+		moduleId,
+		label,
+		category,
+		status,
+		summary,
+		issues: Array.isArray(value.issues) ? (value.issues as StoryModulePlanResult['issues']) : [],
+		provenance,
+		trackingEvents: Array.isArray(value.trackingEvents)
+			? (value.trackingEvents as StoryModulePlanResult['trackingEvents'])
+			: []
+	};
+	if ('output' in value) result.output = value.output;
+	return result;
+}
+
+function parseProvenance(value: unknown): StoryModulePlanProvenance | undefined {
+	if (!isRecord(value)) return undefined;
+	const moduleId = text(value.moduleId);
+	const moduleVersion = text(value.moduleVersion);
+	const promptVersion = text(value.promptVersion);
+	const provider = text(value.provider);
+	const model = text(value.model);
+	const mode = text(value.mode);
+	const sourceContestBriefId = text(value.sourceContestBriefId);
+	const sourceContestBriefVersion = text(value.sourceContestBriefVersion);
+	const generatedAt = text(value.generatedAt);
+	const latencyMs = finiteNumber(value.latencyMs);
+	if (
+		!moduleId ||
+		!moduleVersion ||
+		!promptVersion ||
+		!provider ||
+		!model ||
+		!mode ||
+		!sourceContestBriefId ||
+		!sourceContestBriefVersion ||
+		!generatedAt ||
+		latencyMs === undefined
+	) {
+		return undefined;
+	}
+	const provenance: StoryModulePlanProvenance = {
+		moduleId,
+		moduleVersion,
+		promptVersion,
+		provider,
+		model,
+		mode,
+		latencyMs,
+		sourceContestBriefId,
+		sourceContestBriefVersion,
+		generatedAt
+	};
+	const repairAttempts = finiteNumber(value.repairAttempts);
+	if (repairAttempts !== undefined) provenance.repairAttempts = repairAttempts;
+	return provenance;
 }
 
 function parseStoredRequest(value: unknown): ForgeRequest | undefined {
@@ -800,10 +954,6 @@ function isRunTableMissing(error: unknown): boolean {
 
 function isUndefinedTable(error: unknown): boolean {
 	return isRecord(error) && error.code === '42P01';
-}
-
-function isConcurrentSchemaCreation(error: unknown): boolean {
-	return isRecord(error) && (error.code === '23505' || error.code === '42P07');
 }
 
 function isRecord(value: unknown): value is Record<string, unknown> {

@@ -14,10 +14,13 @@
 	import type { StoryStudioResponse } from '#lib/core/contracts/storyStudioContract.js';
 	import type { ActionData, PageData } from './$types';
 	import { defaultLiveModelId } from '#lib/core/domain/liveModelCatalog.js';
+	import { chainAdvance } from './savedRunControls.js';
 	let { data, form }: { data: PageData; form?: ActionData } = $props();
 
 	const restoredDraft = untrack(() => data.studioDraft);
-	const defaultRequest = restoredDraft?.request ?? defaultForgeRequest;
+	const defaultRequest = untrack(
+		() => data.currentRunRequest ?? restoredDraft?.request ?? defaultForgeRequest
+	);
 	let selectedGenre = $state<ContestGenre>(defaultRequest.contestId);
 	let workingTitle = $state(defaultRequest.seed.workingTitle);
 	let protagonistName = $state(defaultRequest.seed.protagonistName);
@@ -28,7 +31,10 @@
 	let minutesPerEpisode = $state(defaultRequest.seed.minutesPerEpisode);
 	let riskLevel = $state<number>(defaultRequest.riskTolerance);
 	let selectedMechanisms = $state<MechanismId[]>([...defaultRequest.selectedMechanisms]);
-	let selectedModel = $state(restoredDraft?.storyAiModel ?? defaultLiveModelId);
+	let selectedModel = $state(
+		untrack(() => data.currentRunModel ?? restoredDraft?.storyAiModel ?? defaultLiveModelId)
+	);
+	let syncedRunId = $state(untrack(() => data.currentRunId ?? ''));
 	let liveAccessCode = $state(restoredDraft?.accessCode ?? '');
 	let isLiveSubmitting = $state(false);
 
@@ -65,9 +71,20 @@
 		if (formStudioDraft) {
 			syncDraft(formStudioDraft);
 			isLiveSubmitting = false;
-		} else if (submittedRequest) {
+			return;
+		}
+		if (submittedRequest) {
 			syncRequest(submittedRequest);
+			if (form && 'savedModel' in form && typeof form.savedModel === 'string') {
+				selectedModel = form.savedModel;
+			}
 			isLiveSubmitting = false;
+			return;
+		}
+		if (data.currentRunId && data.currentRunRequest && data.currentRunId !== syncedRunId) {
+			syncedRunId = data.currentRunId;
+			syncRequest(data.currentRunRequest);
+			if (data.currentRunModel) selectedModel = data.currentRunModel;
 		}
 	});
 
@@ -77,9 +94,25 @@
 	const selectedInitialStudioRun = $derived(
 		data.initialStudioRuns[selectedGenre] ?? data.initialStudioRun
 	);
-	const savedStudio = $derived(storyStudio?.success ? storyStudio.data : data.currentRun);
+	const failureRun = $derived(
+		form && 'savedRun' in form && form.savedRun && typeof form.savedRun === 'object'
+			? form.savedRun
+			: undefined
+	);
+	const savedStudio = $derived(
+		storyStudio?.success ? storyStudio.data : (failureRun ?? data.currentRun)
+	);
+	const displayedRunId = $derived(
+		form && 'runId' in form && typeof form.runId === 'string' ? form.runId : data.currentRunId
+	);
 	const studioRun = $derived(savedStudio ?? selectedInitialStudioRun);
-	const studioError = $derived(storyStudio && !storyStudio.success ? storyStudio.error : null);
+	const studioError = $derived(
+		storyStudio && !storyStudio.success
+			? storyStudio.error
+			: formStoryStudio && !formStoryStudio.success && failureRun
+				? formStoryStudio.error
+				: null
+	);
 	const quotaSubmissionId = $derived(nextQuotaSubmissionId ?? data.quotaSubmissionId);
 	const canContinue = $derived(
 		form && 'canContinue' in form ? form.canContinue === true : data.canContinue
@@ -92,17 +125,6 @@
 			? String(form.advanceTicket ?? '')
 			: ''
 	);
-
-	const chainedTickets = new WeakMap<HTMLFormElement, string>();
-
-	function chainAdvance(ticket: string) {
-		return (node: HTMLFormElement) => {
-			const seen = chainedTickets.get(node);
-			if (!ticket || ticket === seen) return;
-			chainedTickets.set(node, ticket);
-			node.requestSubmit();
-		};
-	}
 
 	function markLiveSubmit() {
 		isLiveSubmitting = true;
@@ -180,11 +202,13 @@
 							{@attach chainAdvance(chainTicket)}
 							onsubmit={markLiveSubmit}
 						>
+							<input type="hidden" name="runId" value={displayedRunId ?? ''} />
 							<button type="submit" disabled={isLiveSubmitting}>Continue</button>
 						</form>
 					{/if}
 					{#if canDelete}
 						<form method="POST" action="?/deleteStoryRun">
+							<input type="hidden" name="runId" value={displayedRunId ?? ''} />
 							<button type="submit">Delete this run</button>
 						</form>
 					{/if}

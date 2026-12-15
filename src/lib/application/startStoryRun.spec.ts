@@ -14,9 +14,12 @@ import {
 	deleteSavedStoryRun,
 	listOwnedStoryRuns,
 	presentStoryRunLibrary,
+	parseStoryRunCredentials,
 	readSavedStoryRun,
 	startStoryRun,
-	storyRunCookieOptions
+	storyRunCookieOptions,
+	storyRunCredentialCookie,
+	storyRunDeleteOutcome
 } from './startStoryRun';
 
 const now = new Date('2026-12-15T15:00:00.000Z');
@@ -31,7 +34,7 @@ describe('start story run', () => {
 		const started = await startStoryRun(baseInput({ quota, runs, identity: signedIn(userId) }));
 
 		expect(started.ok).toBe(true);
-		if (!started.ok) return;
+		if (!started.ok || !started.exposed) return;
 		expect(started.run.ownerUserId).toBe(userId);
 		expect(started.run.pinnedBriefVersionId).toBe('seed-2026-05-29');
 		expect(started.run.steps).toHaveLength(9);
@@ -75,7 +78,7 @@ describe('start story run', () => {
 		);
 
 		expect(started.ok).toBe(true);
-		if (!started.ok || !started.cookieToken) return;
+		if (!started.ok || !started.exposed || !started.cookieToken) return;
 		expect(started.run.ownerUserId).toBeNull();
 		expect(started.run.cookieTokenHash).toBeTruthy();
 		const visible = await readSavedStoryRun(runs, {
@@ -101,7 +104,7 @@ describe('start story run', () => {
 		const [first, second] = await Promise.all([startStoryRun(input), startStoryRun(input)]);
 
 		expect(first.ok && second.ok).toBe(true);
-		if (!first.ok || !second.ok) return;
+		if (!first.ok || !second.ok || !first.exposed || !second.exposed) return;
 		expect(first.run.id).toBe(second.run.id);
 		expect(await probe(quota, userId)).toMatchObject({ status: 'allowed', requestCount: 2 });
 	});
@@ -156,7 +159,7 @@ describe('start story run', () => {
 		const quota = new InMemoryAccessQuota();
 		const runs = new InMemoryStoryRun();
 		const started = await startStoryRun(baseInput({ quota, runs, identity: signedIn(userId) }));
-		if (!started.ok) throw new Error('start failed');
+		if (!started.ok || !started.exposed) throw new Error('start failed');
 		const foreignDelete = await deleteSavedStoryRun(runs, {
 			runId: started.run.id,
 			userId: otherUserId,
@@ -185,6 +188,69 @@ describe('start story run', () => {
 		expect(
 			await readSavedStoryRun(runs, { runId: started.run.id, userId, presentedToken: null })
 		).toEqual({ status: 'not-found' });
+	});
+
+	it('returns an anonymous replay credential without the saved story', async () => {
+		const quota = new InMemoryAccessQuota();
+		const runs = new InMemoryStoryRun();
+		const first = await startStoryRun(
+			baseInput({
+				quota,
+				runs,
+				identity: { status: 'unconfigured' },
+				clientAddress: '203.0.113.8',
+				submissionKey: 'anon-key'
+			})
+		);
+		const second = await startStoryRun(
+			baseInput({
+				quota,
+				runs,
+				identity: { status: 'unconfigured' },
+				clientAddress: '203.0.113.8',
+				submissionKey: 'anon-key'
+			})
+		);
+
+		expect(first.ok && second.ok).toBe(true);
+		if (!first.ok || !second.ok || !first.cookieToken || !second.cookieToken || second.exposed)
+			return;
+		expect(second.replayed).toBe(true);
+		expect(second.exposed).toBe(false);
+		expect(second.cookieToken).toBe(first.cookieToken);
+		expect(JSON.stringify(second)).not.toContain(defaultForgeRequest.seed.logline);
+		const visible = await readSavedStoryRun(runs, {
+			runId: second.runId,
+			userId: null,
+			presentedToken: second.cookieToken
+		});
+		expect(visible.status).toBe('stored');
+	});
+
+	it('keeps an earlier anonymous credential when a second run is saved', () => {
+		const first = storyRunCredentialCookie(undefined, undefined, 'run-a', 'token-a');
+		const both = storyRunCredentialCookie(first, undefined, 'run-b', 'token-b');
+		expect(parseStoryRunCredentials(both)).toEqual([
+			{ runId: 'run-a', token: 'token-a' },
+			{ runId: 'run-b', token: 'token-b' }
+		]);
+	});
+
+	it('reports a delete store failure instead of a missing run', () => {
+		expect(
+			storyRunDeleteOutcome({ status: 'unavailable', reason: 'run-table-missing' })
+		).toMatchObject({
+			ok: false,
+			httpStatus: 503,
+			failure: { error: { code: 'RUN_STORE_UNAVAILABLE' } }
+		});
+		const unreachable = storyRunDeleteOutcome({
+			status: 'unavailable',
+			reason: 'store-unreachable'
+		});
+		expect(unreachable.ok).toBe(false);
+		if (unreachable.ok) return;
+		expect(unreachable.failure.error.message).not.toContain('could not be found');
 	});
 
 	it('keeps the run cookie HttpOnly, SameSite Lax, and Secure only on https', () => {
