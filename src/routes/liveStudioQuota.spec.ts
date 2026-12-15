@@ -28,6 +28,9 @@ describe('live studio quota wiring', () => {
 				data.initialStudioRun.artifacts.every((artifact) => artifact.status === 'locked')
 			).toBe(true);
 			expect(data.briefs.length).toBeGreaterThan(0);
+			expect(data.briefs.every((brief) => brief.versionId === 'seed-2026-05-29')).toBe(true);
+			expect(data.initialStudioRun.contestFreshness.status).toBe('stale');
+			expect(data.initialStudioRun.contestFreshness.staleAfter).toMatch(/^2026-06-05T/);
 			expect(data.quotaSubmissionId.length).toBeGreaterThan(0);
 		} finally {
 			if (previous === undefined) delete process.env.DATABASE_URL;
@@ -43,6 +46,7 @@ describe('live studio quota wiring', () => {
 		);
 		const actionSource = source.slice(source.indexOf('runLiveStudio'));
 		const quotaAt = actionSource.indexOf('consumeLiveRunQuota');
+		const briefAt = actionSource.indexOf('pinLiveContestBrief');
 		const providerAt = actionSource.indexOf('createStoryModuleProviderFromEnv');
 
 		expect(loadSource).not.toContain('DATABASE_URL');
@@ -87,8 +91,14 @@ describe('live studio quota wiring', () => {
 		expect(signedOut).toContain('studioDraftFields');
 		expect(actionSource).toContain('nextQuotaSubmissionId');
 		expect(quotaAt).toBeGreaterThan(-1);
-		expect(providerAt).toBeGreaterThan(quotaAt);
+		expect(briefAt).toBeGreaterThan(quotaAt);
+		expect(providerAt).toBeGreaterThan(briefAt);
 		expect(actionSource).toContain('if (quotaFailure)');
+		expect(actionSource).toContain('if (!pinnedBrief.ok)');
+		expect(actionSource).toContain('liveActionData(submittedRequest, pinnedBrief.failure)');
+		expect(actionSource).toContain('.run(submittedRequest, pinnedBrief.pin)');
+		expect(actionSource).not.toContain('InMemoryContestBriefStore');
 		expect(actionSource).toMatch(/case 'QUOTA_STORE_UNAVAILABLE':\s*return 503;/);
+		expect(actionSource).toMatch(/case 'BRIEF_STORE_UNAVAILABLE':\s*return 503;/);
 	});
 });

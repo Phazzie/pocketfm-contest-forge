@@ -21,6 +21,7 @@ Quality gates:
 - warning names a delayed payoff, fake cliffhanger, audience confusion, trust break, abstract lore,
   or hidden-proof risk
 
+`cliffhanger-futures.v3` keeps the v2 gates and adds the pinned contest brief to the model input.
 `cliffhanger-futures.v2` hardens the provider prompt after production smoke rejected warnings that
 described volatility without naming the audience-frustration risk. The live quality gate enforces
 the same warning prefix so a candidate cannot pass with a warning that only describes tone, romance,

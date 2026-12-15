@@ -34,7 +34,7 @@ Live provider variables:
 - `ANTHROPIC_API_KEY` when the provider is Anthropic
 - `STORY_AI_MODEL` is required for Anthropic when the form does not choose a model. Use `claude-sonnet-5-5`, `claude-opus-5-5`, `sonnet`, or `opus`. The adapter does not invent a model id.
 - `STORY_AI_ACCESS_CODE`
-- `DATABASE_URL` for the three-runs-per-hour quota. Use an ordinary Postgres connection string, including a Neon or Supabase Postgres URL. Leave it unset in CI. The home page still loads, and starting a live run returns unavailable until the URL is set. A remote URL uses TLS. A localhost URL may connect without TLS. The quota statement times out after 5 seconds. The app does not create a hosted database project.
+- `DATABASE_URL` for the three-runs-per-hour quota and the contest brief versions. Use an ordinary Postgres connection string, including a Neon or Supabase Postgres URL. Leave it unset in CI. The home page still loads from the May 29, 2026 seed, and starting a live run returns unavailable until the URL is set. A remote URL uses TLS. A localhost URL may connect without TLS. The quota statement times out after 5 seconds. The app does not create a hosted database project and does not fetch contest pages.
 - `SUPABASE_URL` and `SUPABASE_ANON_KEY`, both set, turn on sign-in. Leave both unset to keep the access code and the client-address quota key. Setting only one fails a live run closed. The anon key stays server-side. The app does not create a hosted Supabase project, does not call Supabase storage, and does not create story-run tables.
 
 Do not expose provider credentials or the Supabase anon key through `PUBLIC_` variables.

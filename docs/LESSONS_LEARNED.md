@@ -41,6 +41,12 @@ The old mechanism list was easy to extend but hard to govern. TypeScript alone c
 
 Decision: every story module owns Zod input/output schemas, prompt versions, quality gates, provenance, and tracking events.
 
+## A Brief Version Is an Id, Not a Sentence
+
+The stored contest version was the format sentence. That string cannot tell a later refresh which brief a run used, and it does not tell the model whether the rules are stale. A hardcoded antagonist also leaked one crown story into every live genre.
+
+Decision: seed the May 29, 2026 briefs as version `seed-2026-05-29`. Pin that id through a port before a live model call. Put the applicable rules, source confidence, and freshness in the model input, and tell the model not to invent a deadline or a prize. Live story state may carry seed facts and accepted module output. An unknown stays unknown.
+
 ## A Serverless Rate Limit Has to Leave the Process
 
 An in-memory three-runs-per-hour cap resets whenever a new serverless instance handles the request, so a writer can exceed the cap by landing on a cold instance. The cap has to live in Postgres, behind a port, with the count checked and incremented in one statement. The page still has to render when that database is not configured, and the live action has to fail closed instead of calling the model.

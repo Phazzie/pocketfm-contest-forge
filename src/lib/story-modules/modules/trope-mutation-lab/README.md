@@ -21,6 +21,7 @@ Quality gates:
 - concrete relationship, public status, secret, trust, name, debt, or price cost
 - scene proof with a playable place/action/cost
 
+`trope-mutation-lab.v5` keeps the v4 gates and adds the pinned contest brief to the model input.
 `trope-mutation-lab.v4` hardens the provider prompt after production smoke reached this module and
 failed closed on weak `episodePressure` and `mutationRule` output. Every live `mutationRule` must
 include a visible rule-change cue such as `except`, `instead`, `invert`, `mutation`, `only`,

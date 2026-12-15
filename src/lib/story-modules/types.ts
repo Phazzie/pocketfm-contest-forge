@@ -141,7 +141,7 @@ export function createFixtureProvenance(
 		mode: context.mode,
 		latencyMs,
 		sourceContestBriefId: context.contestBrief.id,
-		sourceContestBriefVersion: context.contestBrief.formatSignal,
+		sourceContestBriefVersion: context.contestBrief.versionId,
 		generatedAt: context.now.toISOString()
 	};
 }

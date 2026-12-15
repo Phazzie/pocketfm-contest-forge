@@ -17,6 +17,7 @@ import {
 	buildColdOpenLabProviderInput,
 	buildColdOpenLabProviderMessages
 } from '#lib/story-modules/modules/cold-open-lab/prompts.js';
+import type { ContestBriefPromptContext } from '#lib/story-modules/contestBriefPrompt.js';
 
 export interface RunLiveColdOpenLabConfig {
 	now?: () => Date;
@@ -63,6 +64,7 @@ export class RunLiveColdOpenLab {
 
 		const now = this.now();
 		const input = buildColdOpenLabInput(request, brief);
+		const promptContext: ContestBriefPromptContext = { brief, now };
 		const storyState = createStoryStateFromForgeRequest(request, brief, undefined, {
 			generationMode: 'live-ai'
 		});
@@ -76,8 +78,8 @@ export class RunLiveColdOpenLab {
 				mode: 'live',
 				now
 			},
-			messages: buildColdOpenLabProviderMessages(input),
-			providerInput: buildColdOpenLabProviderInput(input)
+			messages: buildColdOpenLabProviderMessages(input, promptContext),
+			providerInput: buildColdOpenLabProviderInput(input, promptContext)
 		});
 
 		return {

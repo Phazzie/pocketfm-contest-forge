@@ -185,6 +185,14 @@ Rules:
 - Keep it compact and legible.
 - Use blue/teal accents for system metadata.
 
+## Contest Brief Freshness
+
+The freshness panel on the story thesis shows the stored brief version id, the format sentence,
+the retrieved date, the stale-after date, and whether the brief is fresh or stale. The version id
+is an identifier such as `seed-2026-05-29`. It is not the format sentence. A stale brief uses the
+coral stale treatment and keeps the warning readable. The panel does not invent a contest deadline
+or a prize. The writer's seed and the live controls stay usable while the brief is stale.
+
 ## Interaction Rules
 
 - Primary action: "Run Grok cold open".

@@ -399,7 +399,7 @@ function createLiveProvenance<TInput, TOutput>(
 		mode: 'live',
 		latencyMs: diagnostics.latencyMs,
 		sourceContestBriefId: request.context.contestBrief.id,
-		sourceContestBriefVersion: request.context.contestBrief.formatSignal,
+		sourceContestBriefVersion: request.context.contestBrief.versionId,
 		generatedAt: diagnostics.generatedAt,
 		repairAttempts: diagnostics.repairAttempts
 	};

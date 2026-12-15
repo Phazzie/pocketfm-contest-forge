@@ -39,5 +39,17 @@ describe('story state validation', () => {
 		expect(state.writerDecisions[0]?.id).toBe('live-story-studio-chain');
 		expect(state.writerDecisions[0]?.decision).toContain('provider-backed AI boundary');
 		expect(state.writerDecisions[0]?.decision).not.toContain('fixture-backed');
+		expect(state.contestBrief.version).toBe(brief.versionId);
+		expect(state.contestBrief.version).not.toBe(brief.formatSignal);
+		expect(state.antagonist).toBeNull();
+		expect(state.supportingCast).toEqual([]);
+		expect(state.secrets).toEqual([]);
+		expect(state.protagonist.name).toBe(defaultForgeRequest.seed.protagonistName);
+		expect(state.protagonist.publicStatus).toBe('unknown');
+		expect(state.protagonist.privateWant).toBe(defaultForgeRequest.seed.emotionalPromise);
+		expect(state.desireTaboo.statusCost).toBe('unknown');
+		expect(state.rules.map((rule) => rule.source)).toEqual(['contest-brief']);
+		expect(JSON.stringify(state).toLowerCase()).not.toContain('false heir');
+		expect(JSON.stringify(state).toLowerCase()).not.toContain('crown');
 	});
 });

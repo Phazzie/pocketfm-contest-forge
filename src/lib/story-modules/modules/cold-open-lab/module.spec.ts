@@ -21,7 +21,7 @@ describe('cold open lab module', () => {
 		expect(result.status).toBe('success');
 		expect(result.output?.variants.length).toBeGreaterThanOrEqual(3);
 		expect(result.output?.winnerId).toBe('public-name-theft');
-		expect(result.provenance.promptVersion).toBe('cold-open-lab.v2');
+		expect(result.provenance.promptVersion).toBe('cold-open-lab.v3');
 		expect(result.issues).toEqual([]);
 	});
 

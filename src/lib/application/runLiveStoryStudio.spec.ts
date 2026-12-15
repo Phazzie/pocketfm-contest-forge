@@ -438,6 +438,47 @@ describe('run live story studio', () => {
 		}
 		expect(provider.requests).toHaveLength(0);
 	});
+
+	it('sends the pinned brief version, rules, confidence, and freshness to the model', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerFailure('PROVIDER_UNAVAILABLE', 'Stopped before a second module.')
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		expect(brief).toBeDefined();
+		if (!brief) return;
+		const pinnedBrief = { ...brief, versionId: 'pin-under-test' };
+		const result = await new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{
+				now: () => new Date('2026-12-13T18:00:00.000Z')
+			}
+		).run(defaultForgeRequest, {
+			requestId: 'submission-1',
+			lane: pinnedBrief.id,
+			versionId: pinnedBrief.versionId,
+			brief: pinnedBrief
+		});
+
+		expect(result.success).toBe(true);
+		if (!result.success) return;
+		expect(result.data.pinnedBriefVersionId).toBe('pin-under-test');
+		expect(result.data.contestFreshness.status).toBe('stale');
+		const request = provider.requests[0];
+		const promptText = request?.messages.map((message) => message.content).join('\n') ?? '';
+		expect(promptText).toContain('pin-under-test');
+		expect(promptText).toContain('applicableRules');
+		expect(promptText).toContain('sourceConfidence');
+		expect(promptText).toContain('"status": "stale"');
+		expect(promptText).toContain('Do not invent a deadline or a prize');
+		expect(promptText).not.toMatch(/deadline":/i);
+		expect(request?.input.contestBriefVersionId).toBe('pin-under-test');
+		expect(
+			artifactById(result.data.artifacts, 'cold-open-lab').provenance?.sourceContestBriefVersion
+		).toBe('pin-under-test');
+	});
 });
 
 function artifactById(

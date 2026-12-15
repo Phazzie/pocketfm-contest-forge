@@ -6,8 +6,13 @@ import type {
 	SerializableProviderValue,
 	StoryModuleProviderMessage
 } from '#lib/core/ports/storyModuleProviderPort.js';
+import {
+	contestBriefPromptLines,
+	withContestBriefPromptInput,
+	type ContestBriefPromptContext
+} from '#lib/story-modules/contestBriefPrompt.js';
 
-export const COUNCIL_REVIEW_PROMPT_VERSION = 'council-review.v2';
+export const COUNCIL_REVIEW_PROMPT_VERSION = 'council-review.v3';
 
 export const councilReviewPrompt = {
 	system:
@@ -16,43 +21,48 @@ export const councilReviewPrompt = {
 };
 
 export function buildCouncilReviewProviderInput(
-	input: CouncilReviewInput
+	input: CouncilReviewInput,
+	context?: ContestBriefPromptContext
 ): SerializableProviderInput {
-	return {
-		seed: {
-			workingTitle: input.seed.workingTitle,
-			protagonistName: input.seed.protagonistName,
-			genre: input.seed.genre,
-			logline: input.seed.logline,
-			emotionalPromise: input.seed.emotionalPromise,
-			tabooLever: input.seed.tabooLever
+	return withContestBriefPromptInput(
+		{
+			seed: {
+				workingTitle: input.seed.workingTitle,
+				protagonistName: input.seed.protagonistName,
+				genre: input.seed.genre,
+				logline: input.seed.logline,
+				emotionalPromise: input.seed.emotionalPromise,
+				tabooLever: input.seed.tabooLever
+			},
+			contestBrief: {
+				id: input.contestBrief.id,
+				contestName: input.contestBrief.contestName,
+				formatSignal: input.contestBrief.formatSignal,
+				promptPressure: input.contestBrief.promptPressure,
+				mandatoryElements: input.contestBrief.mandatoryElements
+			},
+			acceptedArtifacts: input.acceptedArtifacts.map((artifact) => ({
+				artifactId: artifact.artifactId,
+				label: artifact.label,
+				summary: artifact.summary,
+				evidence: artifact.evidence
+			})),
+			rejectedArtifacts: input.rejectedArtifacts.map((artifact) => ({
+				artifactId: artifact.artifactId,
+				label: artifact.label,
+				status: artifact.status,
+				summary: artifact.summary,
+				issues: artifact.issues.map(issueToProviderValue)
+			})),
+			priorQualityIssues: input.priorQualityIssues.map(issueToProviderValue)
 		},
-		contestBrief: {
-			id: input.contestBrief.id,
-			contestName: input.contestBrief.contestName,
-			formatSignal: input.contestBrief.formatSignal,
-			promptPressure: input.contestBrief.promptPressure,
-			mandatoryElements: input.contestBrief.mandatoryElements
-		},
-		acceptedArtifacts: input.acceptedArtifacts.map((artifact) => ({
-			artifactId: artifact.artifactId,
-			label: artifact.label,
-			summary: artifact.summary,
-			evidence: artifact.evidence
-		})),
-		rejectedArtifacts: input.rejectedArtifacts.map((artifact) => ({
-			artifactId: artifact.artifactId,
-			label: artifact.label,
-			status: artifact.status,
-			summary: artifact.summary,
-			issues: artifact.issues.map(issueToProviderValue)
-		})),
-		priorQualityIssues: input.priorQualityIssues.map(issueToProviderValue)
-	};
+		context
+	);
 }
 
 export function buildCouncilReviewProviderMessages(
-	input: CouncilReviewInput
+	input: CouncilReviewInput,
+	context?: ContestBriefPromptContext
 ): StoryModuleProviderMessage[] {
 	return [
 		{
@@ -60,6 +70,7 @@ export function buildCouncilReviewProviderMessages(
 			content: [
 				councilReviewPrompt.system,
 				`Prompt version: ${COUNCIL_REVIEW_PROMPT_VERSION}.`,
+				...contestBriefPromptLines(context),
 				'Return only valid JSON. Do not wrap the JSON in markdown.',
 				'Do not include comments, markdown, bullets outside JSON, or extra prose.',
 				`Return exactly these roles once each: ${councilRoleIds
@@ -101,7 +112,7 @@ export function buildCouncilReviewProviderMessages(
 					2
 				),
 				'Input:',
-				JSON.stringify(buildCouncilReviewProviderInput(input), null, 2)
+				JSON.stringify(buildCouncilReviewProviderInput(input, context), null, 2)
 			].join('\n')
 		}
 	];

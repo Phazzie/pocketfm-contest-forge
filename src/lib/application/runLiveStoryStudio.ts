@@ -26,10 +26,16 @@ import {
 	type StoryStudioResponse
 } from '#lib/core/contracts/storyStudioContract.js';
 import { validateForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
+import type { ContestBriefPin } from '#lib/core/contracts/contestBriefStoreContract.js';
 import type { ContestResearchPort } from '#lib/core/ports/contestResearchPort.js';
 import type { StoryModuleProvider } from '#lib/core/ports/storyModuleProviderPort.js';
 import { assembleStoryStudioArtifacts } from '#lib/core/domain/storyStudioRunPlan.js';
-import { createStoryStateFromForgeRequest } from '#lib/core/story-state/storyStateValidation.js';
+import {
+	createStoryStateFromForgeRequest,
+	storyStateWithAcceptedDebts
+} from '#lib/core/story-state/storyStateValidation.js';
+import type { StoryDebt } from '#lib/core/story-state/storyStateContract.js';
+import type { ContestBriefPromptContext } from '#lib/story-modules/contestBriefPrompt.js';
 import type { StoryModuleRegistry } from '#lib/story-modules/registry.js';
 import {
 	buildColdOpenLabProviderInput,
@@ -83,7 +89,7 @@ export class RunLiveStoryStudio {
 		this.nowMs = config.nowMs ?? (() => Date.now());
 	}
 
-	async run(request: ForgeRequest): Promise<StoryStudioResponse> {
+	async run(request: ForgeRequest, pin?: ContestBriefPin): Promise<StoryStudioResponse> {
 		const issues = validateForgeRequest(request);
 		const errors = issues.filter((issue) => issue.severity === 'error');
 
@@ -98,7 +104,22 @@ export class RunLiveStoryStudio {
 			};
 		}
 
-		const brief = this.research.findById(request.contestId);
+		if (
+			pin &&
+			(pin.lane !== request.contestId ||
+				pin.brief.id !== request.contestId ||
+				pin.versionId !== pin.brief.versionId)
+		) {
+			return {
+				success: false,
+				error: {
+					code: 'CONTEST_NOT_FOUND',
+					message: `No contest brief found for ${request.contestId}.`
+				}
+			};
+		}
+
+		const brief = pin?.brief ?? this.research.findById(request.contestId);
 
 		if (!brief) {
 			return {
@@ -112,7 +133,7 @@ export class RunLiveStoryStudio {
 
 		const requestedAt = this.now();
 		const budget = this.createBudget();
-		const storyState = createStoryStateFromForgeRequest(request, brief, undefined, {
+		let storyState = createStoryStateFromForgeRequest(request, brief, undefined, {
 			generationMode: 'live-ai'
 		});
 		const executor = new LiveModuleExecutor(this.provider, this.config.executorConfig);
@@ -133,6 +154,7 @@ export class RunLiveStoryStudio {
 			requestedAt,
 			budget
 		});
+		storyState = acceptBingeDebtIntoStoryState(storyState, bingeDebtArtifact);
 		const cliffhangerArtifact = await this.runCliffhangerFutures({
 			request,
 			executor,
@@ -177,6 +199,7 @@ export class RunLiveStoryStudio {
 				generationMode: 'live-ai',
 				mode: 'production',
 				brief,
+				pinnedBriefVersionId: brief.versionId,
 				requestedAt: requestedAt.toISOString(),
 				artifacts,
 				qualitySummary: summarizeStoryStudioArtifacts(artifacts),
@@ -234,8 +257,8 @@ export class RunLiveStoryStudio {
 				mode: 'live',
 				now: input.requestedAt
 			},
-			messages: buildColdOpenLabProviderMessages(coldOpenInput),
-			providerInput: buildColdOpenLabProviderInput(coldOpenInput)
+			messages: buildColdOpenLabProviderMessages(coldOpenInput, promptContext(input)),
+			providerInput: buildColdOpenLabProviderInput(coldOpenInput, promptContext(input))
 		});
 
 		return storyModuleResultToStudioArtifact(
@@ -306,8 +329,8 @@ export class RunLiveStoryStudio {
 				mode: 'live',
 				now: input.requestedAt
 			},
-			messages: buildBingeDebtLedgerProviderMessages(ledgerInput),
-			providerInput: buildBingeDebtLedgerProviderInput(ledgerInput)
+			messages: buildBingeDebtLedgerProviderMessages(ledgerInput, promptContext(input)),
+			providerInput: buildBingeDebtLedgerProviderInput(ledgerInput, promptContext(input))
 		});
 
 		return storyModuleResultToStudioArtifact(
@@ -398,8 +421,8 @@ export class RunLiveStoryStudio {
 				mode: 'live',
 				now: input.requestedAt
 			},
-			messages: buildCliffhangerFuturesProviderMessages(cliffhangerInput),
-			providerInput: buildCliffhangerFuturesProviderInput(cliffhangerInput)
+			messages: buildCliffhangerFuturesProviderMessages(cliffhangerInput, promptContext(input)),
+			providerInput: buildCliffhangerFuturesProviderInput(cliffhangerInput, promptContext(input))
 		});
 
 		return storyModuleResultToStudioArtifact(
@@ -489,8 +512,8 @@ export class RunLiveStoryStudio {
 				mode: 'live',
 				now: input.requestedAt
 			},
-			messages: buildTropeMutationLabProviderMessages(tropeInput),
-			providerInput: buildTropeMutationLabProviderInput(tropeInput)
+			messages: buildTropeMutationLabProviderMessages(tropeInput, promptContext(input)),
+			providerInput: buildTropeMutationLabProviderInput(tropeInput, promptContext(input))
 		});
 
 		return storyModuleResultToStudioArtifact(
@@ -541,8 +564,8 @@ export class RunLiveStoryStudio {
 				mode: 'live',
 				now: input.requestedAt
 			},
-			messages: buildCouncilReviewProviderMessages(councilInput),
-			providerInput: buildCouncilReviewProviderInput(councilInput)
+			messages: buildCouncilReviewProviderMessages(councilInput, promptContext(input)),
+			providerInput: buildCouncilReviewProviderInput(councilInput, promptContext(input))
 		});
 
 		return storyModuleResultToStudioArtifact(
@@ -579,6 +602,46 @@ function lockedCouncilArtifact(nextAction: {
 		summary: 'Council review is locked until live story artifacts exist for critique.',
 		nextAction
 	});
+}
+
+function promptContext(input: {
+	brief: ContestBrief;
+	requestedAt: Date;
+}): ContestBriefPromptContext {
+	return { brief: input.brief, now: input.requestedAt };
+}
+
+function acceptBingeDebtIntoStoryState(
+	state: ReturnType<typeof createStoryStateFromForgeRequest>,
+	artifact: StoryStudioArtifact
+) {
+	const parsed = bingeDebtLedgerOutputSchema.safeParse(artifact.result?.output);
+	if (artifact.status !== 'accepted' || !parsed.success) return state;
+
+	return storyStateWithAcceptedDebts(state, {
+		open: parsed.data.openedDebts.map(toStoryDebt),
+		paid: parsed.data.paidDebts.map(toStoryDebt),
+		stale: parsed.data.staleDebts.map(toStoryDebt)
+	});
+}
+
+function toStoryDebt(debt: {
+	id: string;
+	label: string;
+	status: StoryDebt['status'];
+	openedInEpisode: number;
+	payoffWindow: string;
+	interest: string;
+}): StoryDebt {
+	return {
+		id: debt.id,
+		label: debt.label,
+		status: debt.status,
+		openedInEpisode: debt.openedInEpisode,
+		payoffWindow: debt.payoffWindow,
+		sourceModuleId: 'binge-debt-ledger',
+		notes: debt.interest
+	};
 }
 
 function hasSelectedMechanism(request: ForgeRequest, mechanismId: MechanismId): boolean {

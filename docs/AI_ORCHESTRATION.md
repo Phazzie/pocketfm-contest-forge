@@ -13,8 +13,10 @@ live provider work from hiding unsafe output normalization behind casual suppres
 ## Production Flow
 
 1. Validate `ForgeRequest`.
-2. Resolve current contest brief and source freshness from `ContestBrief.freshness`.
-3. Build story state from the seed, contest brief, and episode history.
+2. Resolve the current contest brief version from `ContestBriefStorePort` and pin that version id.
+   The model input includes the applicable rules, source confidence, and freshness. The stored
+   version is the brief id, not the format sentence.
+3. Build live story state from the seed and from accepted module output. Unknown facts stay unknown.
 4. Run registered story modules through runtime schemas and provider adapters.
 5. Run AI council roles against the seed, story state, and module outputs.
 6. Normalize provider outputs into production `StoryStudioRun` artifacts.
@@ -116,7 +118,10 @@ language, and mirrors the deterministic gate's generic writing-advice phrase lis
 less likely to fail on abstract craft language such as "emotional stakes." Its prompt builder also
 falls back to "the protagonist" if malformed blank name input reaches message construction, keeping
 provider instructions readable without accepting invalid contracts. User-controlled names remain in
-the JSON input block and are not interpolated into system instructions.
+the JSON input block and are not interpolated into system instructions. `cold-open-lab.v3`,
+`binge-debt-ledger.v2`, `cliffhanger-futures.v3`, `trope-mutation-lab.v5`, and `council-review.v3`
+keep those gates and add the pinned brief: applicable rules, source confidence, freshness, and an
+instruction not to invent a deadline or a prize. The provenance version is the brief id.
 
 `trope-mutation-lab.v4` hardens the provider prompt after production Story Studio smoke reached the
 module and failed closed on multiple `PROSE_QUALITY_REJECTION` cases. Each live `mutationRule` must
@@ -221,9 +226,11 @@ quota to the client address. When both are set, the action requires the signed-i
 the access code in place of a session. The Supabase Auth adapter is the only code that calls
 Supabase Auth, and it uses `getUser()` so the id is checked with the auth server. Tests do not need
 live Supabase credentials. The route wires `AccessQuotaPort` to ordinary Postgres when
-`DATABASE_URL` is set. The action returns
-`QUOTA_STORE_UNAVAILABLE` and does not call a model when the URL is missing, when the client rejects
-the connection string while it is constructed, or when the quota statement cannot be completed.
+`DATABASE_URL` is set. The same URL stores contest brief versions. After the quota charge, the action
+pins the current brief through `ContestBriefStorePort` and passes that pin into the live run. The
+action returns `QUOTA_STORE_UNAVAILABLE` or `BRIEF_STORE_UNAVAILABLE` and does not call a model when
+the URL is missing, when the client rejects the connection string while it is constructed, or when
+the quota or brief statement cannot be completed.
 Construction runs inside that same failure boundary, so the submitted story stays on the form. The quota port returns an explicit unavailable result. Operators get the exception in the server log. The writer still sees the unavailable message. A missing client address does not charge the shared unknown-client key. Each form submission carries an idempotency key so a lost response does not charge the hour twice. The access code comparison uses a fixed-length SHA-256 digest and `timingSafeEqual`. Failed
 access-code attempts still use a per-process limiter. The action returns a `StoryStudioResponse`
 for the UI to render. Provider failures remain visible as failed or locked story artifacts; the

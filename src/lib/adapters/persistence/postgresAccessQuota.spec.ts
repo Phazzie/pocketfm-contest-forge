@@ -266,6 +266,7 @@ describe('postgres access quota', () => {
 
 		for (const filePath of productionSourceFiles(srcRoot)) {
 			if (filePath.endsWith(`${path.sep}postgresAccessQuota.ts`)) continue;
+			if (filePath.endsWith(`${path.sep}postgresContestBriefStore.ts`)) continue;
 			const source = readFileSync(filePath, 'utf8');
 			if (
 				/\bINSERT\s+INTO\b/i.test(source) ||

@@ -6,8 +6,13 @@ import type {
 	SerializableProviderValue,
 	StoryModuleProviderMessage
 } from '#lib/core/ports/storyModuleProviderPort.js';
+import {
+	contestBriefPromptLines,
+	withContestBriefPromptInput,
+	type ContestBriefPromptContext
+} from '#lib/story-modules/contestBriefPrompt.js';
 
-export const BINGE_DEBT_LEDGER_PROMPT_VERSION = 'binge-debt-ledger.v1';
+export const BINGE_DEBT_LEDGER_PROMPT_VERSION = 'binge-debt-ledger.v2';
 
 export const bingeDebtLedgerPrompt = {
 	system:
@@ -16,23 +21,28 @@ export const bingeDebtLedgerPrompt = {
 };
 
 export function buildBingeDebtLedgerProviderInput(
-	input: BingeDebtLedgerInput
+	input: BingeDebtLedgerInput,
+	context?: ContestBriefPromptContext
 ): SerializableProviderInput {
-	return {
-		episodeNumber: input.episodeNumber,
-		episodeBeats: input.episodeBeats,
-		secrets: input.secrets,
-		promises: input.promises,
-		priorLedger: {
-			open: input.priorLedger.open.map(ledgerDebtToProviderValue),
-			paid: input.priorLedger.paid.map(ledgerDebtToProviderValue),
-			stale: input.priorLedger.stale.map(ledgerDebtToProviderValue)
-		}
-	};
+	return withContestBriefPromptInput(
+		{
+			episodeNumber: input.episodeNumber,
+			episodeBeats: input.episodeBeats,
+			secrets: input.secrets,
+			promises: input.promises,
+			priorLedger: {
+				open: input.priorLedger.open.map(ledgerDebtToProviderValue),
+				paid: input.priorLedger.paid.map(ledgerDebtToProviderValue),
+				stale: input.priorLedger.stale.map(ledgerDebtToProviderValue)
+			}
+		},
+		context
+	);
 }
 
 export function buildBingeDebtLedgerProviderMessages(
-	input: BingeDebtLedgerInput
+	input: BingeDebtLedgerInput,
+	context?: ContestBriefPromptContext
 ): StoryModuleProviderMessage[] {
 	return [
 		{
@@ -40,6 +50,7 @@ export function buildBingeDebtLedgerProviderMessages(
 			content: [
 				bingeDebtLedgerPrompt.system,
 				`Prompt version: ${BINGE_DEBT_LEDGER_PROMPT_VERSION}.`,
+				...contestBriefPromptLines(context),
 				'Return only valid JSON. Do not wrap the JSON in markdown.',
 				'Do not include comments, markdown, bullets outside JSON, or extra prose.',
 				'Each openedDebts, paidDebts, and staleDebts item must include id, label, status, openedInEpisode, payoffWindow, and interest.',
@@ -82,7 +93,7 @@ export function buildBingeDebtLedgerProviderMessages(
 					2
 				),
 				'Input:',
-				JSON.stringify(buildBingeDebtLedgerProviderInput(input), null, 2)
+				JSON.stringify(buildBingeDebtLedgerProviderInput(input, context), null, 2)
 			].join('\n')
 		}
 	];
