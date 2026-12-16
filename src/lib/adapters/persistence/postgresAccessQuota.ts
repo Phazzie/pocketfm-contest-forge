@@ -9,6 +9,14 @@ import type { AccessQuotaPort, OpenedAccessQuota } from '#lib/core/ports/accessQ
 
 export interface PostgresQueryClient {
 	query(statement: string, parameters: readonly unknown[]): Promise<{ rows: readonly unknown[] }>;
+	transaction?<T>(
+		run: (
+			query: (
+				statement: string,
+				parameters: readonly unknown[]
+			) => Promise<{ rows: readonly unknown[] }>
+		) => Promise<T>
+	): Promise<T>;
 }
 
 export const quotaQueryTimeoutSeconds = 5;

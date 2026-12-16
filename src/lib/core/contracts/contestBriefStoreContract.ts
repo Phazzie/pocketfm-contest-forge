@@ -3,6 +3,7 @@
 import {
 	isContestGenre,
 	type ContestBrief,
+	type ContestBriefAcquisition,
 	type ContestBriefFreshness,
 	type ContestBriefFreshnessSource,
 	type ContestEvidence,
@@ -22,6 +23,53 @@ export interface ContestBriefPinRequest {
 }
 
 export type ContestBriefStoreFailureReason = 'store-not-configured' | 'store-unreachable';
+
+export type ContestBriefRefreshOutcome = 'version' | 'unchanged' | 'rejected' | 'failed';
+
+export interface ContestBriefRefreshAttempt {
+	attemptId: string;
+	lane: ContestGenre;
+	url: string;
+	outcome: ContestBriefRefreshOutcome;
+	keptVersionId: string;
+	bodyHash: string | null;
+	detail: string;
+	recordedAt: string;
+}
+
+export type ContestBriefCurrentResult =
+	| { status: 'current'; brief: ContestBrief }
+	| { status: 'missing' }
+	| {
+			status: 'unavailable';
+			reason: ContestBriefStoreFailureReason;
+			cause?: unknown;
+	  };
+
+export type ContestBriefSaveVersionResult =
+	| { status: 'saved'; brief: ContestBrief }
+	| { status: 'unchanged'; brief: ContestBrief }
+	| {
+			status: 'unavailable';
+			reason: ContestBriefStoreFailureReason;
+			cause?: unknown;
+	  };
+
+export type ContestBriefRecordAttemptResult =
+	| { status: 'recorded'; attempt: ContestBriefRefreshAttempt }
+	| {
+			status: 'unavailable';
+			reason: ContestBriefStoreFailureReason;
+			cause?: unknown;
+	  };
+
+export type ContestBriefReadAttemptsResult =
+	| { status: 'recorded'; attempts: ContestBriefRefreshAttempt[] }
+	| {
+			status: 'unavailable';
+			reason: ContestBriefStoreFailureReason;
+			cause?: unknown;
+	  };
 
 export type ContestBriefStoreResult =
 	| { status: 'pinned'; pin: ContestBriefPin }
@@ -62,7 +110,11 @@ export interface ContestBriefModelFields {
 }
 
 function isFreshnessSource(value: string): value is ContestBriefFreshnessSource {
-	return value === 'curated' || value === 'live-research';
+	return value === 'curated' || value === 'live-research' || value === 'filing';
+}
+
+function isAcquisition(value: string): value is ContestBriefAcquisition {
+	return value === 'seed' || value === 'live-fetch' || value === 'filing';
 }
 
 function isConfidence(value: string): value is ContestEvidence['confidence'] {
@@ -82,6 +134,7 @@ export function parseContestBrief(value: unknown): ContestBrief | undefined {
 	const judgingSignals = stringList(value.judgingSignals);
 	const evidence = evidenceList(value.evidence);
 	const freshness = freshnessOf(value.freshness);
+	const acquisition = nonEmptyString(value.acquisition);
 
 	if (
 		!id ||
@@ -94,7 +147,8 @@ export function parseContestBrief(value: unknown): ContestBrief | undefined {
 		!mandatoryElements ||
 		!judgingSignals ||
 		!evidence ||
-		!freshness
+		!freshness ||
+		(acquisition !== undefined && !isAcquisition(acquisition))
 	) {
 		return undefined;
 	}
@@ -109,7 +163,8 @@ export function parseContestBrief(value: unknown): ContestBrief | undefined {
 		mandatoryElements,
 		judgingSignals,
 		evidence,
-		freshness
+		freshness,
+		...(acquisition && isAcquisition(acquisition) ? { acquisition } : {})
 	};
 }
 

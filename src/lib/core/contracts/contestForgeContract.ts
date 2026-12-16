@@ -26,7 +26,9 @@ export interface ContestEvidence {
 	confidence: 'direct' | 'reported' | 'inferred';
 }
 
-export type ContestBriefFreshnessSource = 'curated' | 'live-research';
+export type ContestBriefFreshnessSource = 'curated' | 'live-research' | 'filing';
+
+export type ContestBriefAcquisition = 'seed' | 'live-fetch' | 'filing';
 
 export interface ContestBriefFreshness {
 	source: ContestBriefFreshnessSource;
@@ -46,6 +48,7 @@ export interface ContestBrief {
 	judgingSignals: string[];
 	evidence: ContestEvidence[];
 	freshness: ContestBriefFreshness;
+	acquisition?: ContestBriefAcquisition;
 }
 
 export interface StorySeedInput {
