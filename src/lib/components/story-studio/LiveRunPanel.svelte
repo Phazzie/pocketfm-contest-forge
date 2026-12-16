@@ -7,6 +7,7 @@
 		StoryStudioRun
 	} from '#lib/core/contracts/storyStudioContract.js';
 	import ColdOpenBoard from './ColdOpenBoard.svelte';
+	import DropOffBoard from './DropOffBoard.svelte';
 	import ObsessionGraphBoard from './ObsessionGraphBoard.svelte';
 	import DebtLedger from './DebtLedger.svelte';
 	import CliffhangerBoard from './CliffhangerBoard.svelte';
@@ -176,6 +177,8 @@
 								<ColdOpenBoard {artifact} />
 							{:else if artifact.id === 'obsession-graph'}
 								<ObsessionGraphBoard {artifact} />
+							{:else if artifact.id === 'drop-off-simulator'}
+								<DropOffBoard {artifact} />
 							{:else if artifact.id === 'binge-debt-ledger'}
 								<DebtLedger {artifact} />
 							{:else if artifact.id === 'cliffhanger-futures'}

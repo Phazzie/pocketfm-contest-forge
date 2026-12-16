@@ -27,6 +27,10 @@ import {
 import { createStoryModuleRegistry, defaultStoryModules } from '#lib/story-modules/registry.js';
 import type { ColdOpenLabOutput } from '#lib/story-modules/modules/cold-open-lab/contract.js';
 import { obsessionGraphFixtureOutput } from '#lib/story-modules/modules/obsession-graph/fixtures.js';
+import {
+	dropOffSimulatorFixtureOutput,
+	minuteThreeDropOffOutput
+} from '#lib/story-modules/modules/drop-off-simulator/fixtures.js';
 import type { BingeDebtLedgerOutput } from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
 import type { CliffhangerFuturesOutput } from '#lib/story-modules/modules/cliffhanger-futures/contract.js';
 import type { CouncilReviewOutput } from '#lib/story-modules/modules/council-review/contract.js';
@@ -63,6 +67,7 @@ describe('run live story studio', () => {
 			providerSuccess(JSON.stringify(validColdOpenOutput)),
 			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
 			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
 			providerSuccess(JSON.stringify(validTropeMutationLabOutput)),
 			providerSuccess(JSON.stringify(validCouncilReviewOutput))
@@ -91,6 +96,12 @@ describe('run live story studio', () => {
 					openedDebts: expect.arrayContaining([expect.objectContaining({ id: 'debt-stolen-name' })])
 				}
 			);
+			expect(artifactById(result.data.artifacts, 'drop-off-simulator').status).toBe('accepted');
+			expect(
+				artifactById(result.data.artifacts, 'drop-off-simulator').result?.output
+			).toMatchObject({
+				minute: 'the first minute'
+			});
 			expect(artifactById(result.data.artifacts, 'cliffhanger-futures').status).toBe('accepted');
 			expect(
 				artifactById(result.data.artifacts, 'cliffhanger-futures').result?.output
@@ -109,9 +120,9 @@ describe('run live story studio', () => {
 			});
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 6,
+				accepted: 7,
 				failed: 0,
-				locked: 3
+				locked: 2
 			});
 			expect(result.data.contestFreshness).toMatchObject({
 				source: 'curated',
@@ -185,6 +196,10 @@ describe('run live story studio', () => {
 			expect(coldOpen.result?.output).toBeUndefined();
 			expect(coldOpen.issues.map((issue) => issue.code)).toContain('PROVIDER_UNAVAILABLE');
 			expect(artifactById(result.data.artifacts, 'obsession-graph').status).toBe('accepted');
+			expect(artifactById(result.data.artifacts, 'drop-off-simulator')).toMatchObject({
+				status: 'locked',
+				summary: 'Drop-off simulator is locked until a cold-open artifact is accepted.'
+			});
 			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').status).toBe('locked');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
@@ -202,7 +217,8 @@ describe('run live story studio', () => {
 	it('locks deselected live mechanisms before spending provider calls', async () => {
 		const provider = new FakeStoryModuleProvider([
 			providerSuccess(JSON.stringify(validColdOpenOutput)),
-			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput))
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput))
 		]);
 		const result = await runUseCase(provider, {
 			...defaultForgeRequest,
@@ -218,6 +234,7 @@ describe('run live story studio', () => {
 		if (result.success) {
 			expect(artifactById(result.data.artifacts, 'cold-open-lab').status).toBe('accepted');
 			expect(artifactById(result.data.artifacts, 'obsession-graph').status).toBe('accepted');
+			expect(artifactById(result.data.artifacts, 'drop-off-simulator').status).toBe('accepted');
 			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').status).toBe('locked');
 			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').nextAction).toMatchObject({
 				label: 'Select binge debt ledger'
@@ -233,14 +250,15 @@ describe('run live story studio', () => {
 			expect(artifactById(result.data.artifacts, 'council-review').status).toBe('locked');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 2,
+				accepted: 3,
 				failed: 0,
-				locked: 7
+				locked: 6
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
 			'cold-open-lab',
-			'obsession-graph'
+			'obsession-graph',
+			'drop-off-simulator'
 		]);
 	});
 
@@ -295,6 +313,10 @@ describe('run live story studio', () => {
 			expect(artifactById(result.data.artifacts, 'cold-open-lab').nextAction).toMatchObject({
 				label: 'Select cold-open split test'
 			});
+			expect(artifactById(result.data.artifacts, 'drop-off-simulator')).toMatchObject({
+				status: 'locked',
+				summary: 'Drop-off simulator is locked until a cold-open artifact is accepted.'
+			});
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
 				accepted: 0,
@@ -347,7 +369,8 @@ describe('run live story studio', () => {
 		const provider = new FakeStoryModuleProvider([
 			providerSuccess(JSON.stringify(validColdOpenOutput)),
 			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
-			providerFailure('PROVIDER_TIMEOUT', 'The fake provider timed out.')
+			providerFailure('PROVIDER_TIMEOUT', 'The fake provider timed out.'),
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput))
 		]);
 		const result = await runUseCase(provider);
 
@@ -358,17 +381,19 @@ describe('run live story studio', () => {
 			expect(bingeDebt.status).toBe('failed');
 			expect(bingeDebt.result?.output).toBeUndefined();
 			expect(bingeDebt.issues.map((issue) => issue.code)).toContain('PROVIDER_TIMEOUT');
+			expect(artifactById(result.data.artifacts, 'drop-off-simulator').status).toBe('accepted');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 2,
+				accepted: 3,
 				failed: 1,
-				locked: 6
+				locked: 5
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
 			'cold-open-lab',
 			'obsession-graph',
-			'binge-debt-ledger'
+			'binge-debt-ledger',
+			'drop-off-simulator'
 		]);
 	});
 
@@ -377,6 +402,7 @@ describe('run live story studio', () => {
 			providerSuccess(JSON.stringify(validColdOpenOutput)),
 			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
 			providerFailure('PROSE_QUALITY_REJECTION', 'The fake provider produced a fake cliffhanger.')
 		]);
 		const result = await runUseCase(provider);
@@ -390,15 +416,16 @@ describe('run live story studio', () => {
 			expect(cliffhanger.issues.map((issue) => issue.code)).toContain('PROSE_QUALITY_REJECTION');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 3,
+				accepted: 4,
 				failed: 1,
-				locked: 5
+				locked: 4
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
 			'cold-open-lab',
 			'obsession-graph',
 			'binge-debt-ledger',
+			'drop-off-simulator',
 			'cliffhanger-futures'
 		]);
 	});
@@ -408,6 +435,7 @@ describe('run live story studio', () => {
 			providerSuccess(JSON.stringify(validColdOpenOutput)),
 			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
 			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
 			providerFailure('SCHEMA_VALIDATION_FAILED', 'The fake provider returned a weak trope.')
 		]);
@@ -422,15 +450,16 @@ describe('run live story studio', () => {
 			expect(trope.issues.map((issue) => issue.code)).toContain('SCHEMA_VALIDATION_FAILED');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 4,
+				accepted: 5,
 				failed: 1,
-				locked: 4
+				locked: 3
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
 			'cold-open-lab',
 			'obsession-graph',
 			'binge-debt-ledger',
+			'drop-off-simulator',
 			'cliffhanger-futures',
 			'trope-mutation-lab'
 		]);
@@ -441,6 +470,7 @@ describe('run live story studio', () => {
 			providerSuccess(JSON.stringify(validColdOpenOutput)),
 			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
 			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
 			providerSuccess(JSON.stringify(validTropeMutationLabOutput)),
 			providerFailure('PROVIDER_TIMEOUT', 'The fake council provider timed out.')
@@ -456,15 +486,16 @@ describe('run live story studio', () => {
 			expect(council.issues.map((issue) => issue.code)).toContain('PROVIDER_TIMEOUT');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 5,
+				accepted: 6,
 				failed: 1,
-				locked: 3
+				locked: 2
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
 			'cold-open-lab',
 			'obsession-graph',
 			'binge-debt-ledger',
+			'drop-off-simulator',
 			'cliffhanger-futures',
 			'trope-mutation-lab',
 			'council-review'
@@ -620,6 +651,7 @@ describe('run live story studio', () => {
 		expect(graph?.artifact.summary).not.toContain('erasure');
 		for (const id of [
 			'binge-debt-ledger',
+			'drop-off-simulator',
 			'cliffhanger-futures',
 			'trope-mutation-lab',
 			'council-review'
@@ -637,7 +669,223 @@ describe('run live story studio', () => {
 		);
 		expect(provider.requests[1]?.input.tabooLever).toBe(defaultForgeRequest.seed.tabooLever);
 	});
+
+	it('keeps the drop-off simulator locked and makes no provider call without an accepted cold open', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput))
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		if (!brief) throw new Error('missing brief');
+		const artifact = await new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{ now: () => new Date(requestedAt) }
+		).runSavedStep({
+			artifactId: 'drop-off-simulator',
+			request: defaultForgeRequest,
+			brief,
+			artifacts: []
+		});
+
+		expect(artifact).toMatchObject({
+			status: 'locked',
+			summary: 'Drop-off simulator is locked until a cold-open artifact is accepted.'
+		});
+		expect(artifact.result).toBeUndefined();
+		expect(provider.requests).toHaveLength(0);
+	});
+
+	it('keeps the drop-off simulator locked when its mechanism is off', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput))
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		if (!brief) throw new Error('missing brief');
+		const artifact = await new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{ now: () => new Date(requestedAt) }
+		).runSavedStep({
+			artifactId: 'drop-off-simulator',
+			request: {
+				...defaultForgeRequest,
+				selectedMechanisms: defaultForgeRequest.selectedMechanisms.filter(
+					(id) => id !== 'retention-black-box'
+				)
+			},
+			brief,
+			artifacts: [acceptedColdOpen(validColdOpenOutput)]
+		});
+
+		expect(artifact.status).toBe('locked');
+		expect(artifact.summary).toContain('mechanism is not selected');
+		expect(provider.requests).toHaveLength(0);
+	});
+
+	it('names a minute that appears in the accepted cold open', async () => {
+		const coldOpen = {
+			...validColdOpenOutput,
+			variants: validColdOpenOutput.variants.map((variant, index) =>
+				index === 0
+					? {
+							...variant,
+							text: 'At minute three, Mara Vey loses her public name in court because her lover prices the stolen crown debt.'
+						}
+					: variant
+			)
+		};
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(minuteThreeDropOffOutput))
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		if (!brief) throw new Error('missing brief');
+		const artifact = await new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{ now: () => new Date(requestedAt) }
+		).runSavedStep({
+			artifactId: 'drop-off-simulator',
+			request: defaultForgeRequest,
+			brief,
+			artifacts: [acceptedColdOpen(coldOpen)]
+		});
+		const minute =
+			artifact.result?.output &&
+			typeof artifact.result.output === 'object' &&
+			'minute' in artifact.result.output &&
+			typeof artifact.result.output.minute === 'string'
+				? artifact.result.output.minute
+				: '';
+		const opening = String(provider.requests[0]?.input.opening ?? '');
+
+		expect(artifact.status).toBe('accepted');
+		expect(opening.toLowerCase()).toContain('minute three');
+		expect(minute.toLowerCase()).toContain('minute three');
+		expect(opening.toLowerCase()).toContain(minute.toLowerCase());
+		expect(provider.requests).toHaveLength(1);
+		expect(provider.requests[0]?.moduleId).toBe('drop-off-simulator');
+	});
+
+	it('turns a drop-off provider failure into a failed step and leaves the other steps pending', async () => {
+		const provider = new FakeStoryModuleProvider([
+			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
+			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
+			providerFailure('PROVIDER_UNAVAILABLE', 'The drop-off provider failed.')
+		]);
+		const research = new InMemoryContestResearchRepository();
+		const studio = new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{
+				now: () => new Date(requestedAt),
+				nowMs: () => new Date(requestedAt).getTime()
+			}
+		);
+		const quota = new InMemoryAccessQuota();
+		const runs = new InMemoryStoryRun();
+		const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+		const started = await startStoryRun({
+			identity: { status: 'signed-in', userId },
+			clientAddress: undefined,
+			deniedAttemptKey: 'denied',
+			verifyAccessCode: () => undefined,
+			quota: { port: quota },
+			briefs: { port: new InMemoryContestBriefStore() },
+			runs: { port: runs },
+			request: defaultForgeRequest,
+			modelId: 'grok-4.7',
+			provider: 'xai',
+			submissionKey: randomUUID(),
+			now: new Date(requestedAt)
+		});
+		if (!started.ok || !started.exposed) {
+			throw new Error(started.ok ? 'missing stored run' : started.failure.error.message);
+		}
+
+		const advance = () =>
+			advanceStoryRun({
+				runs,
+				runId: started.run.id,
+				userId,
+				presentedToken: started.cookieToken ?? null,
+				budget: { maxRunDurationMs: 285_000, minimumRemainingMs: 70_000 },
+				nowMs: () => new Date(requestedAt).getTime(),
+				runStep: ({ run, stepId, budgetStartedAtMs }) =>
+					studio.runSavedStep({
+						artifactId: stepId,
+						request: run.request,
+						brief: run.brief,
+						artifacts: run.steps.map((step) => step.artifact),
+						budgetStartedAtMs
+					})
+			});
+
+		const first = await advance();
+		expect(first.ok).toBe(true);
+		const advanced = await advance();
+
+		expect(advanced.ok).toBe(true);
+		if (!advanced.ok) return;
+		const dropOff = advanced.run.steps.find((step) => step.id === 'drop-off-simulator');
+		expect(dropOff?.status).toBe('failed');
+		expect(dropOff?.artifact.result?.output).toBeUndefined();
+		expect(dropOff?.artifact.summary).not.toContain('stolen crown');
+		expect(advanced.run.steps.find((step) => step.id === 'binge-debt-ledger')?.status).toBe(
+			'accepted'
+		);
+		for (const id of ['cliffhanger-futures', 'trope-mutation-lab', 'council-review'] as const) {
+			expect(advanced.run.steps.find((step) => step.id === id)?.status).toBe('pending');
+		}
+		expect(provider.requests.map((request) => request.moduleId)).toEqual([
+			'cold-open-lab',
+			'obsession-graph',
+			'binge-debt-ledger',
+			'drop-off-simulator'
+		]);
+		expect(provider.requests).toHaveLength(4);
+	});
 });
+
+function acceptedColdOpen(output: ColdOpenLabOutput): StoryStudioArtifact {
+	return {
+		id: 'cold-open-lab',
+		label: 'Cold open lab',
+		status: 'accepted',
+		summary: 'Accepted cold open.',
+		issues: [],
+		availability: 'live',
+		result: {
+			moduleId: 'cold-open-lab',
+			label: 'Cold Open Lab',
+			category: 'acquisition',
+			status: 'success',
+			summary: 'Accepted cold open.',
+			issues: [],
+			provenance: {
+				moduleId: 'cold-open-lab',
+				moduleVersion: '1.0.0',
+				promptVersion: 'cold-open-lab.v3',
+				provider: 'xai',
+				model: 'fake-grok-4.20',
+				mode: 'live',
+				latencyMs: 1,
+				sourceContestBriefId: 'medieval-fantasy',
+				sourceContestBriefVersion: 'seed-2026-05-29',
+				generatedAt
+			},
+			trackingEvents: [],
+			output
+		}
+	};
+}
 
 function artifactById(
 	artifacts: StoryStudioArtifact[],

@@ -58,14 +58,16 @@ describe('story run contract', () => {
 		coldOpen.status = 'accepted';
 		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan)).toEqual([
 			'obsession-graph',
-			'binge-debt-ledger'
+			'binge-debt-ledger',
+			'drop-off-simulator'
 		]);
 
 		const graph = steps.find((step) => step.id === 'obsession-graph');
 		if (!graph) throw new Error('missing obsession graph');
 		graph.status = 'accepted';
 		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan)).toEqual([
-			'binge-debt-ledger'
+			'binge-debt-ledger',
+			'drop-off-simulator'
 		]);
 
 		const binge = steps.find((step) => step.id === 'binge-debt-ledger');
@@ -73,9 +75,12 @@ describe('story run contract', () => {
 		binge.status = 'running';
 		binge.leaseExpiresAtMs = 1_000;
 		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan, 1_000)).toEqual([
-			'binge-debt-ledger'
+			'binge-debt-ledger',
+			'drop-off-simulator'
 		]);
-		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan, 999)).toEqual([]);
+		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan, 999)).toEqual([
+			'drop-off-simulator'
+		]);
 	});
 
 	it('can lease two ready steps when neither is waiting on the other', () => {

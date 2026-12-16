@@ -73,7 +73,7 @@ export class ForgeContestStory {
 		const moduleResults = await Promise.all(
 			this.moduleRegistry
 				.list()
-				.filter((module) => module.id !== 'council-review')
+				.filter((module) => module.id !== 'council-review' && module.id !== 'drop-off-simulator')
 				.map(async (module) => {
 					const result = await this.moduleRunner.run(module, {
 						input: buildModuleInput(module.id, request, brief, pilot, storyState, premise),

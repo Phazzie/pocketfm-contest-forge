@@ -51,7 +51,7 @@ export const storyStudioRunPlan: readonly StoryStudioRunPlanStep[] = [
 		wave: 2,
 		dependsOn: ['cold-open-lab'],
 		usesWhenAccepted: [],
-		availability: 'not-shipped',
+		availability: 'live',
 		readLimit: 'cold-open-minute'
 	},
 	{

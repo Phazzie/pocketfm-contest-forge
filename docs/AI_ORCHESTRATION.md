@@ -239,26 +239,32 @@ for the UI to render. Provider failures remain visible as failed or locked story
 action does not replace them with fixture prose.
 
 The production action also respects the writer's selected mechanisms before spending provider calls.
-`cold-open-lab`, `obsession-graph`, `binge-debt-ledger`, `cliffhanger-futures`, and
-`trope-mutation-lab` run only when their matching mechanism is selected; otherwise their artifacts
-remain locked and no provider request is made for that module. `obsession-graph` needs the seed and
-the pinned brief. It does not read a cold open. `council-review` runs only after the original four
-live artifacts are accepted. A failed obsession graph does not block it.
+`cold-open-lab`, `obsession-graph`, `binge-debt-ledger`, `drop-off-simulator`, `cliffhanger-futures`,
+and `trope-mutation-lab` run only when their matching mechanism is selected; otherwise their
+artifacts remain locked and no provider request is made for that module. `obsession-graph` needs the
+seed and the pinned brief. It does not read a cold open. `drop-off-simulator` needs an accepted cold
+open. It names a minute that appears in that opening. If the cold open is off, or no cold open is
+accepted, the step stays locked and makes no provider call. `council-review` runs only after the
+original four live artifacts are accepted. A failed obsession graph or a failed drop-off does not
+block it.
 
 The run order is declared in `src/lib/core/domain/storyStudioRunPlan.ts`. The first submit saves the
 run and does not call a model. Each later request advances at most two ready steps through
 `RunLiveStoryStudio.runSavedStep` and the existing live executor. Accepted steps are not run again.
 The first wave can run the cold open and the obsession graph together. A provider failure on the
-graph is a failed step and does not invent prose. The steps that have not run stay pending.
-Drop-off simulator, ear test, and repeatable ritual stay locked steps and are not registered modules.
-Their cards say the live module is not shipped yet. Selecting those buttons does not call a provider
-and does not fill the card with fixture prose. A deselected live module stays locked and makes no
-provider call. A not-shipped card does not block council review. The obsession graph uses the same
-prose floor and rubric as the other live modules, including the lines the board shows besides the
-bargain text: what a person wants, what they are punished for, and each bargain's desire and cost.
-A seed term has to appear in a desire field. An id or slug does not count. Words such as love, win,
-and foe still count. A rubric miss is a failed artifact. The gate does
-not call the provider a second time.
+graph is a failed step and does not invent prose. The steps that have not run stay pending. The
+second wave can run the promise ledger and the drop-off simulator together, because both wait only
+on an accepted cold open. A provider failure on the drop-off is a failed step and does not invent
+prose. Cliffhanger futures, trope mutation, and council stay pending. Ear test and repeatable ritual
+stay locked steps and are not registered modules. Their cards say the live module is not shipped
+yet. Selecting those buttons does not call a provider and does not fill the card with fixture prose.
+A deselected live module stays locked and makes no provider call. A not-shipped card does not block
+council review. The obsession graph and the drop-off simulator use the same prose floor and rubric
+as the other live modules. For the graph, that includes the lines the board shows besides the
+bargain text. For the drop-off, that includes the minute, the sentence before the drop, the reason,
+and the replacement. A minute has to appear in the accepted opening. An id does not count. If the
+opening names no minute, the cold open itself is the first minute. A rubric miss is a failed
+artifact. The gate does not call the provider a second time.
 
 The route uses a deployment-specific budget for the full Story Studio chain. The SvelteKit Vercel
 adapter is configured with a 300-second function max duration, while the route's xAI transport

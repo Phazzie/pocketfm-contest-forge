@@ -3,6 +3,7 @@
 import { bingeDebtLedgerModule } from '#lib/story-modules/modules/binge-debt-ledger/module.js';
 import { cliffhangerFuturesModule } from '#lib/story-modules/modules/cliffhanger-futures/module.js';
 import { coldOpenLabModule } from '#lib/story-modules/modules/cold-open-lab/module.js';
+import { dropOffSimulatorModule } from '#lib/story-modules/modules/drop-off-simulator/module.js';
 import { obsessionGraphModule } from '#lib/story-modules/modules/obsession-graph/module.js';
 import { councilReviewModule } from '#lib/story-modules/modules/council-review/module.js';
 import { tropeMutationLabModule } from '#lib/story-modules/modules/trope-mutation-lab/module.js';
@@ -51,6 +52,7 @@ export const defaultStoryModules: AnyStoryModule[] = [
 	obsessionGraphModule,
 	cliffhangerFuturesModule,
 	bingeDebtLedgerModule,
+	dropOffSimulatorModule,
 	tropeMutationLabModule,
 	councilReviewModule
 ];

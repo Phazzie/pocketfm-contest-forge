@@ -144,6 +144,16 @@ Rules:
 - Winner state must be obvious without relying only on color.
 - Rejection notes should feel like judge marks, not generic error banners.
 
+### Drop-off card
+
+Purpose: show the minute a listener leaves the accepted cold open, and the rewrite of that minute.
+
+Rules:
+
+- Show the named minute, the sentence before the drop, the reason, and the replacement beat.
+- The card stays locked until a cold open is accepted.
+- A failed provider call stays a failed card and does not fill in fixture prose.
+
 ### Pilot Timeline
 
 Purpose: show how the first episode moves by minute.

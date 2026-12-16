@@ -41,8 +41,9 @@ diagnostics and repair policy from leaking into fixture/demo module implementati
 `ForgeRequest`, resolves the contest brief, builds story state, and runs the live story modules
 through `LiveModuleExecutor` in the order declared by `src/lib/core/domain/storyStudioRunPlan.ts`.
 The obsession graph is one of those live modules. It needs the seed and the pinned brief, and it
-does not read a cold open. The plan also places three unshipped steps beside the chain: drop-off
-simulator, ear test, and repeatable ritual. Those steps return locked cards and do not call a
+does not read a cold open. The drop-off simulator is also live. It runs only after an accepted cold
+open and names a minute that appears in that opening. The plan also places two unshipped steps
+beside the chain: ear test and repeatable ritual. Those steps return locked cards and do not call a
 provider. The use case returns a `StoryStudioResponse` with accepted, failed, rejected,
 or locked artifacts. The Svelte page submits to `runLiveStudio`. The route asks `IdentityPort` who is signed in.
 `src/lib/adapters/auth/supabaseAuthGateway.ts` is the only module that imports Supabase Auth. When
