@@ -16,6 +16,7 @@ describe('story module registry', () => {
 			'obsession-graph',
 			'cliffhanger-futures',
 			'binge-debt-ledger',
+			'drop-off-simulator',
 			'trope-mutation-lab',
 			'council-review'
 		]);

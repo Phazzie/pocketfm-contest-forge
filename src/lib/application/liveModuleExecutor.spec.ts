@@ -32,6 +32,13 @@ import {
 	buildObsessionGraphProviderInput,
 	buildObsessionGraphProviderMessages
 } from '#lib/story-modules/modules/obsession-graph/prompts.js';
+import { dropOffSimulatorFixtureOutput } from '#lib/story-modules/modules/drop-off-simulator/fixtures.js';
+import { dropOffSimulatorFixtureInput } from '#lib/story-modules/modules/drop-off-simulator/fixtures.js';
+import { dropOffSimulatorModule } from '#lib/story-modules/modules/drop-off-simulator/module.js';
+import {
+	buildDropOffSimulatorProviderInput,
+	buildDropOffSimulatorProviderMessages
+} from '#lib/story-modules/modules/drop-off-simulator/prompts.js';
 import {
 	buildColdOpenLabProviderInput,
 	buildColdOpenLabProviderMessages
@@ -264,6 +271,11 @@ describe('live module executor', () => {
 				output: obsessionGraphFixtureOutput,
 				protagonistName: 'Mara Vey'
 			},
+			{
+				moduleId: 'drop-off-simulator',
+				output: dropOffSimulatorFixtureOutput,
+				protagonistName: 'Mara Vey'
+			},
 			{ moduleId: 'binge-debt-ledger', output: validBingeDebtLedgerOutput },
 			{ moduleId: 'cliffhanger-futures', output: cliffhangerFuturesFixtureOutput },
 			{ moduleId: 'trope-mutation-lab', output: tropeMutationLabFixtureOutput },
@@ -308,6 +320,17 @@ describe('live module executor', () => {
 				run: runObsessionGraph
 			},
 			{
+				moduleId: 'drop-off-simulator',
+				output: {
+					...dropOffSimulatorFixtureOutput,
+					variants: dropOffSimulatorFixtureOutput.variants.map((variant) => ({
+						...variant,
+						text: unspeakable(variant.text)
+					}))
+				},
+				run: runDropOffSimulator
+			},
+			{
 				moduleId: 'binge-debt-ledger',
 				output: {
 					...validBingeDebtLedgerOutput,
@@ -350,6 +373,7 @@ describe('live module executor', () => {
 		expect(cases.map((item) => item.moduleId)).toEqual([
 			'cold-open-lab',
 			'obsession-graph',
+			'drop-off-simulator',
 			'binge-debt-ledger',
 			'cliffhanger-futures',
 			'trope-mutation-lab',
@@ -769,6 +793,23 @@ async function runObsessionGraph(provider: StoryModuleProvider, config?: LiveMod
 		context,
 		messages: buildObsessionGraphProviderMessages(obsessionGraphFixtureInput),
 		providerInput: buildObsessionGraphProviderInput(obsessionGraphFixtureInput)
+	});
+}
+
+async function runDropOffSimulator(
+	provider: StoryModuleProvider,
+	config?: LiveModuleExecutorConfig
+) {
+	const context = {
+		...createModuleFixtureContext(dropOffSimulatorFixtureInput),
+		mode: 'live' as const
+	};
+
+	return new LiveModuleExecutor(provider, config).run({
+		module: dropOffSimulatorModule,
+		context,
+		messages: buildDropOffSimulatorProviderMessages(dropOffSimulatorFixtureInput),
+		providerInput: buildDropOffSimulatorProviderInput(dropOffSimulatorFixtureInput)
 	});
 }
 

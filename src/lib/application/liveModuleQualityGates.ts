@@ -10,6 +10,10 @@ import {
 } from '#lib/core/domain/proseQuality.js';
 import { bingeDebtLedgerOutputSchema } from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
 import {
+	dropOffSimulatorInputSchema,
+	dropOffSimulatorOutputSchema
+} from '#lib/story-modules/modules/drop-off-simulator/contract.js';
+import {
 	obsessionGraphInputSchema,
 	obsessionGraphOutputSchema
 } from '#lib/story-modules/modules/obsession-graph/contract.js';
@@ -67,6 +71,13 @@ export const defaultLiveModuleQualityGateRegistry: LiveModuleQualityGateRegistry
 		{
 			buildReview: buildObsessionGraphQualityReview,
 			qualityGate: evaluateObsessionGraphQuality
+		}
+	],
+	[
+		'drop-off-simulator',
+		{
+			buildReview: buildDropOffSimulatorQualityReview,
+			qualityGate: evaluateDropOffSimulatorQuality
 		}
 	],
 	[
@@ -241,6 +252,154 @@ function namesSeedDesire(prose: string, terms: string[], faithfulPhrases: string
 function escapeRegExp(value: string): string {
 	return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
+
+function buildDropOffSimulatorQualityReview(
+	request: LiveModuleQualityReviewRequest
+): ProseQualityReview {
+	const protagonistName = readStringProperty(request.input, 'protagonistName');
+
+	return {
+		moduleId: request.moduleId,
+		...(protagonistName ? { protagonistName } : {}),
+		input: request.input,
+		output: request.output
+	};
+}
+
+export function evaluateDropOffSimulatorQuality(review: ProseQualityReview): ProseQualityResult {
+	const parsedOutput = dropOffSimulatorOutputSchema.safeParse(review.output);
+
+	if (!parsedOutput.success) return evaluateModuleProseQuality(review);
+
+	const output = parsedOutput.data;
+	const floor = evaluateModuleProseQuality(proseReview(review, displayedDropOffLines(output)));
+	const rubric = evaluateProseRubric(
+		proseReview(review, displayedDropOffLines(output, { includeReplacement: false }))
+	);
+	const issues = [...floor.issues, ...rubric.issues];
+	const parsedInput = dropOffSimulatorInputSchema.safeParse(review.input);
+
+	if (!parsedInput.success) {
+		issues.push({
+			code: 'MISSING_SPECIFIC_COST',
+			field: `${review.moduleId}.input`,
+			message: 'Drop-off simulator needs the accepted cold open before it can check the minute.',
+			severity: 'error'
+		});
+	} else {
+		if (!namesOpeningMinute(output.minute, parsedInput.data.opening)) {
+			issues.push({
+				code: 'MISSING_SPECIFIC_COST',
+				field: `${review.moduleId}.minute`,
+				message:
+					'Drop-off simulator names a minute that does not appear in the accepted cold open.',
+				severity: 'error'
+			});
+		}
+
+		if (!precedingSentenceOccursInOpening(output.precedingSentence, parsedInput.data.opening)) {
+			issues.push({
+				code: 'MISSING_SPECIFIC_COST',
+				field: `${review.moduleId}.precedingSentence`,
+				message: 'Drop-off simulator preceding sentence does not occur in the accepted cold open.',
+				severity: 'error'
+			});
+		}
+	}
+
+	return {
+		accepted: issues.every((issue) => issue.severity !== 'error'),
+		issues
+	};
+}
+
+function displayedDropOffLines(
+	output: {
+		minute: string;
+		precedingSentence: string;
+		reason: string;
+		variants: { text: string }[];
+	},
+	options: { includeReplacement?: boolean } = {}
+): string[] {
+	const includeReplacement = options.includeReplacement ?? true;
+
+	return [
+		output.minute,
+		output.precedingSentence,
+		output.reason,
+		...(includeReplacement ? output.variants.map((variant) => variant.text) : [])
+	]
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0);
+}
+
+function precedingSentenceOccursInOpening(sentence: string, opening: string): boolean {
+	const quoted = normalizeQuotedText(sentence);
+	const source = normalizeQuotedText(opening);
+
+	return quoted.length > 0 && source.includes(quoted);
+}
+
+function normalizeQuotedText(value: string): string {
+	return value.toLowerCase().replace(/\s+/g, ' ').trim();
+}
+
+function namesOpeningMinute(named: string, opening: string): boolean {
+	const namedMinutes = minuteIdsIn(named);
+
+	if (namedMinutes.length === 0) return false;
+
+	const allowed = new Set(openingMinuteIds(opening));
+
+	return namedMinutes.every((minute) => allowed.has(minute));
+}
+
+function openingMinuteIds(opening: string): string[] {
+	const found = minuteIdsIn(opening);
+
+	return found.length > 0 ? found : ['1'];
+}
+
+function minuteIdsIn(text: string): string[] {
+	const ids: string[] = [];
+	const pattern = new RegExp(minuteMention.source, 'gi');
+
+	for (const match of text.matchAll(pattern)) {
+		const token = (match[1] ?? match[2] ?? '').toLowerCase();
+		const id = minuteWordToId[token] ?? token;
+
+		if (id) ids.push(id);
+	}
+
+	return [...new Set(ids)];
+}
+
+const minuteWordToId: Record<string, string> = {
+	one: '1',
+	first: '1',
+	two: '2',
+	second: '2',
+	three: '3',
+	third: '3',
+	four: '4',
+	fourth: '4',
+	five: '5',
+	fifth: '5',
+	six: '6',
+	sixth: '6',
+	seven: '7',
+	seventh: '7',
+	eight: '8',
+	eighth: '8',
+	nine: '9',
+	ninth: '9',
+	ten: '10',
+	tenth: '10'
+};
+
+const minuteMention =
+	/\b(?:minute\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)|(?:the\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s+minute)\b/gi;
 
 function buildBingeDebtLedgerQualityReview(
 	request: LiveModuleQualityReviewRequest

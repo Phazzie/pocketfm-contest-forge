@@ -39,7 +39,8 @@ export type QualityGateId =
 	| 'role-evidence'
 	| 'revision-move'
 	| 'contest-fit'
-	| 'seed-desire';
+	| 'seed-desire'
+	| 'opening-minute';
 
 export type ModuleExecutionMode = 'fixture' | 'demo' | 'live';
 export type ModuleResultStatus = 'success' | 'partial' | 'failed';

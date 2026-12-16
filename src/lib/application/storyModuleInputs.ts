@@ -22,6 +22,7 @@ import type {
 	ColdOpenLabInput,
 	ColdOpenLabOutput
 } from '#lib/story-modules/modules/cold-open-lab/contract.js';
+import type { DropOffSimulatorInput } from '#lib/story-modules/modules/drop-off-simulator/contract.js';
 import { coldOpenLabOutputSchema } from '#lib/story-modules/modules/cold-open-lab/contract.js';
 import type {
 	CouncilAcceptedArtifact,
@@ -109,6 +110,21 @@ export function buildCliffhangerFuturesInputFromLiveArtifacts(
 		),
 		contestLane: brief.id,
 		emotionalPromise: request.seed.emotionalPromise
+	};
+}
+
+export function buildDropOffSimulatorInput(
+	protagonistName: string,
+	coldOpenOutput: ColdOpenLabOutput
+): DropOffSimulatorInput {
+	const winner =
+		coldOpenOutput.variants.find((variant) => variant.id === coldOpenOutput.winnerId) ??
+		coldOpenOutput.variants[0];
+	const opening = [winner?.text, winner?.firstMinuteQuestion].filter(isNonEmptyString).join(' ');
+
+	return {
+		protagonistName,
+		opening
 	};
 }
 

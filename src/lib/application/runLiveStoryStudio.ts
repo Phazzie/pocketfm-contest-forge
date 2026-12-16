@@ -5,6 +5,7 @@ import { toStoryModulePlanResult } from '#lib/application/storyModulePlanResult.
 import {
 	buildBingeDebtLedgerInputFromColdOpen,
 	buildCouncilReviewInput,
+	buildDropOffSimulatorInput,
 	buildObsessionGraphInput,
 	buildCliffhangerFuturesInputFromLiveArtifacts,
 	buildColdOpenLabInput,
@@ -51,6 +52,10 @@ import {
 	buildObsessionGraphProviderMessages
 } from '#lib/story-modules/modules/obsession-graph/prompts.js';
 import { coldOpenLabOutputSchema } from '#lib/story-modules/modules/cold-open-lab/contract.js';
+import {
+	buildDropOffSimulatorProviderInput,
+	buildDropOffSimulatorProviderMessages
+} from '#lib/story-modules/modules/drop-off-simulator/prompts.js';
 import {
 	buildBingeDebtLedgerProviderInput,
 	buildBingeDebtLedgerProviderMessages
@@ -172,6 +177,15 @@ export class RunLiveStoryStudio {
 			budget
 		});
 		storyState = acceptBingeDebtIntoStoryState(storyState, bingeDebtArtifact);
+		const dropOffArtifact = await this.runDropOffSimulator({
+			request,
+			executor,
+			coldOpenArtifact,
+			storyState,
+			brief,
+			requestedAt,
+			budget
+		});
 		const cliffhangerArtifact = await this.runCliffhangerFutures({
 			request,
 			executor,
@@ -211,6 +225,7 @@ export class RunLiveStoryStudio {
 		const artifacts = assembleStoryStudioArtifacts([
 			...priorArtifacts,
 			obsessionArtifact,
+			dropOffArtifact,
 			councilArtifact
 		]);
 
@@ -322,6 +337,15 @@ export class RunLiveStoryStudio {
 					budget
 				});
 			case 'drop-off-simulator':
+				return this.runDropOffSimulator({
+					request: input.request,
+					executor,
+					coldOpenArtifact: stored('cold-open-lab'),
+					storyState,
+					brief: input.brief,
+					requestedAt,
+					budget
+				});
 			case 'ear-test':
 			case 'repeatable-ritual':
 				return notShippedSavedArtifact(input.artifactId);
@@ -512,6 +536,78 @@ export class RunLiveStoryStudio {
 
 		return storyModuleResultToStudioArtifact(
 			'binge-debt-ledger',
+			toStoryModulePlanResult(module, result)
+		);
+	}
+
+	private async runDropOffSimulator(input: {
+		request: ForgeRequest;
+		executor: LiveModuleExecutor;
+		coldOpenArtifact: StoryStudioArtifact;
+		storyState: ReturnType<typeof createStoryStateFromForgeRequest>;
+		brief: ContestBrief;
+		requestedAt: Date;
+		budget: RunLiveStoryStudioBudget;
+	}): Promise<StoryStudioArtifact> {
+		if (!hasSelectedMechanism(input.request, 'retention-black-box')) {
+			return lockedForUnselectedMechanism({
+				id: 'drop-off-simulator',
+				label: 'Select retention black box',
+				reason: 'Drop-off simulator only runs when the Retention Black Box mechanism is selected.'
+			});
+		}
+
+		const parsedColdOpen = coldOpenLabOutputSchema.safeParse(input.coldOpenArtifact.result?.output);
+
+		if (input.coldOpenArtifact.status !== 'accepted' || !parsedColdOpen.success) {
+			return createLockedStoryStudioArtifact({
+				id: 'drop-off-simulator',
+				summary: 'Drop-off simulator is locked until a cold-open artifact is accepted.',
+				nextAction: {
+					label: 'Accept cold open first',
+					reason:
+						'Drop-off simulator needs an accepted cold open so it can name a minute in that opening.',
+					retryable: true
+				}
+			});
+		}
+
+		const module = this.moduleRegistry.find('drop-off-simulator');
+
+		if (!module) {
+			return createLockedStoryStudioArtifact({
+				id: 'drop-off-simulator',
+				nextAction: {
+					label: 'Register drop-off-simulator',
+					reason: 'Drop-off simulator is not registered in the story module registry.',
+					retryable: false
+				}
+			});
+		}
+
+		if (!this.hasBudgetForProviderCall(input.budget)) {
+			return lockedForInsufficientRunBudget('drop-off-simulator');
+		}
+
+		const dropOffInput = buildDropOffSimulatorInput(
+			input.request.seed.protagonistName,
+			parsedColdOpen.data
+		);
+		const result = await input.executor.run({
+			module,
+			context: {
+				input: dropOffInput,
+				storyState: input.storyState,
+				contestBrief: input.brief,
+				mode: 'live',
+				now: input.requestedAt
+			},
+			messages: buildDropOffSimulatorProviderMessages(dropOffInput, promptContext(input)),
+			providerInput: buildDropOffSimulatorProviderInput(dropOffInput, promptContext(input))
+		});
+
+		return storyModuleResultToStudioArtifact(
+			'drop-off-simulator',
 			toStoryModulePlanResult(module, result)
 		);
 	}

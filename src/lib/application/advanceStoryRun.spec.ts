@@ -62,7 +62,7 @@ describe('advance story run', () => {
 		});
 		expect(second.ok).toBe(true);
 		if (!second.ok) return;
-		expect(second.advancedStepIds).toEqual(['binge-debt-ledger']);
+		expect(second.advancedStepIds).toEqual(['binge-debt-ledger', 'drop-off-simulator']);
 		expect(second.advancedStepIds).not.toContain('cold-open-lab');
 		expect(second.advancedStepIds).not.toContain('obsession-graph');
 		expect(calls.filter((id) => id === 'cold-open-lab')).toHaveLength(1);
@@ -229,8 +229,8 @@ describe('advance story run', () => {
 
 		expect(continued.ok).toBe(true);
 		if (!continued.ok) return;
-		expect(calls).toEqual(['binge-debt-ledger']);
-		expect(continued.advancedStepIds).toEqual(['binge-debt-ledger']);
+		expect(calls).toEqual(['binge-debt-ledger', 'drop-off-simulator']);
+		expect(continued.advancedStepIds).toEqual(['binge-debt-ledger', 'drop-off-simulator']);
 		expect(await probe(quota)).toMatchObject({ status: 'allowed', requestCount: 2 });
 	});
 
