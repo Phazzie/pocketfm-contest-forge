@@ -7,6 +7,7 @@ import {
 	buildCouncilReviewInput,
 	buildDropOffSimulatorInput,
 	buildEarTestInput,
+	buildRepeatableRitualInput,
 	buildObsessionGraphInput,
 	buildCliffhangerFuturesInputFromLiveArtifacts,
 	buildColdOpenLabInput,
@@ -32,11 +33,7 @@ import { validateForgeRequest } from '#lib/core/contracts/contestForgeContract.j
 import type { ContestBriefPin } from '#lib/core/contracts/contestBriefStoreContract.js';
 import type { ContestResearchPort } from '#lib/core/ports/contestResearchPort.js';
 import type { StoryModuleProvider } from '#lib/core/ports/storyModuleProviderPort.js';
-import {
-	assembleStoryStudioArtifacts,
-	notShippedStoryStudioSummary,
-	storyStudioRunPlan
-} from '#lib/core/domain/storyStudioRunPlan.js';
+import { assembleStoryStudioArtifacts } from '#lib/core/domain/storyStudioRunPlan.js';
 import {
 	createStoryStateFromForgeRequest,
 	storyStateWithAcceptedDebts
@@ -62,6 +59,10 @@ import {
 	buildEarTestProviderMessages
 } from '#lib/story-modules/modules/ear-test/prompts.js';
 import {
+	buildRepeatableRitualProviderInput,
+	buildRepeatableRitualProviderMessages
+} from '#lib/story-modules/modules/repeatable-ritual/prompts.js';
+import {
 	buildBingeDebtLedgerProviderInput,
 	buildBingeDebtLedgerProviderMessages
 } from '#lib/story-modules/modules/binge-debt-ledger/prompts.js';
@@ -71,6 +72,7 @@ import {
 	buildCliffhangerFuturesProviderMessages
 } from '#lib/story-modules/modules/cliffhanger-futures/prompts.js';
 import { cliffhangerFuturesOutputSchema } from '#lib/story-modules/modules/cliffhanger-futures/contract.js';
+import { obsessionGraphOutputSchema } from '#lib/story-modules/modules/obsession-graph/contract.js';
 import {
 	buildTropeMutationLabProviderInput,
 	buildTropeMutationLabProviderMessages
@@ -221,6 +223,17 @@ export class RunLiveStoryStudio {
 			requestedAt,
 			budget
 		});
+		const ritualArtifact = await this.runRepeatableRitual({
+			request,
+			executor,
+			coldOpenArtifact,
+			cliffhangerArtifact,
+			obsessionArtifact,
+			storyState,
+			brief,
+			requestedAt,
+			budget
+		});
 		const priorArtifacts: StoryStudioArtifact[] = [
 			coldOpenArtifact,
 			bingeDebtArtifact,
@@ -241,6 +254,7 @@ export class RunLiveStoryStudio {
 			obsessionArtifact,
 			dropOffArtifact,
 			earTestArtifact,
+			ritualArtifact,
 			councilArtifact
 		]);
 
@@ -372,7 +386,17 @@ export class RunLiveStoryStudio {
 					budget
 				});
 			case 'repeatable-ritual':
-				return notShippedSavedArtifact(input.artifactId);
+				return this.runRepeatableRitual({
+					request: input.request,
+					executor,
+					coldOpenArtifact: stored('cold-open-lab'),
+					cliffhangerArtifact: stored('cliffhanger-futures'),
+					obsessionArtifact: stored('obsession-graph'),
+					storyState,
+					brief: input.brief,
+					requestedAt,
+					budget
+				});
 		}
 	}
 
@@ -702,6 +726,103 @@ export class RunLiveStoryStudio {
 		return storyModuleResultToStudioArtifact('ear-test', toStoryModulePlanResult(module, result));
 	}
 
+	private async runRepeatableRitual(input: {
+		request: ForgeRequest;
+		executor: LiveModuleExecutor;
+		coldOpenArtifact: StoryStudioArtifact;
+		cliffhangerArtifact: StoryStudioArtifact;
+		obsessionArtifact: StoryStudioArtifact;
+		storyState: ReturnType<typeof createStoryStateFromForgeRequest>;
+		brief: ContestBrief;
+		requestedAt: Date;
+		budget: RunLiveStoryStudioBudget;
+	}): Promise<StoryStudioArtifact> {
+		if (!hasSelectedMechanism(input.request, 'serial-dna')) {
+			return lockedForUnselectedMechanism({
+				id: 'repeatable-ritual',
+				label: 'Select serial dna',
+				reason: 'Repeatable ritual only runs when the Serial DNA mechanism is selected.'
+			});
+		}
+
+		const parsedColdOpen = coldOpenLabOutputSchema.safeParse(input.coldOpenArtifact.result?.output);
+		const parsedEndings = cliffhangerFuturesOutputSchema.safeParse(
+			input.cliffhangerArtifact.result?.output
+		);
+
+		if (input.coldOpenArtifact.status !== 'accepted' || !parsedColdOpen.success) {
+			return createLockedStoryStudioArtifact({
+				id: 'repeatable-ritual',
+				summary: 'Repeatable ritual is locked until a cold-open artifact is accepted.',
+				nextAction: {
+					label: 'Accept cold open first',
+					reason:
+						'Repeatable ritual needs an accepted cold open so the ritual can start from that opening.',
+					retryable: true
+				}
+			});
+		}
+
+		if (input.cliffhangerArtifact.status !== 'accepted' || !parsedEndings.success) {
+			return createLockedStoryStudioArtifact({
+				id: 'repeatable-ritual',
+				summary: 'Repeatable ritual is locked until an endings artifact is accepted.',
+				nextAction: {
+					label: 'Accept endings first',
+					reason:
+						'Repeatable ritual needs accepted endings so the ritual can return to that close.',
+					retryable: true
+				}
+			});
+		}
+
+		const module = this.moduleRegistry.find('repeatable-ritual');
+
+		if (!module) {
+			return createLockedStoryStudioArtifact({
+				id: 'repeatable-ritual',
+				nextAction: {
+					label: 'Register repeatable-ritual',
+					reason: 'Repeatable ritual is not registered in the story module registry.',
+					retryable: false
+				}
+			});
+		}
+
+		if (!this.hasBudgetForProviderCall(input.budget)) {
+			return lockedForInsufficientRunBudget('repeatable-ritual');
+		}
+
+		const parsedGraph = obsessionGraphOutputSchema.safeParse(
+			input.obsessionArtifact.result?.output
+		);
+		const ritualInput = buildRepeatableRitualInput(
+			input.request.seed.protagonistName,
+			parsedColdOpen.data,
+			parsedEndings.data,
+			input.obsessionArtifact.status === 'accepted' && parsedGraph.success
+				? parsedGraph.data
+				: undefined
+		);
+		const result = await input.executor.run({
+			module,
+			context: {
+				input: ritualInput,
+				storyState: input.storyState,
+				contestBrief: input.brief,
+				mode: 'live',
+				now: input.requestedAt
+			},
+			messages: buildRepeatableRitualProviderMessages(ritualInput, promptContext(input)),
+			providerInput: buildRepeatableRitualProviderInput(ritualInput, promptContext(input))
+		});
+
+		return storyModuleResultToStudioArtifact(
+			'repeatable-ritual',
+			toStoryModulePlanResult(module, result)
+		);
+	}
+
 	private async runCliffhangerFutures(input: {
 		request: ForgeRequest;
 		executor: LiveModuleExecutor;
@@ -984,36 +1105,6 @@ function storyStateForSavedArtifacts(
 	});
 	const bingeDebt = artifacts.find((artifact) => artifact.id === 'binge-debt-ledger');
 	return bingeDebt ? acceptBingeDebtIntoStoryState(state, bingeDebt) : state;
-}
-
-function notShippedSavedArtifact(id: StoryStudioArtifactId): StoryStudioArtifact {
-	const step = storyStudioRunPlan.find((candidate) => candidate.id === id);
-	if (!step) {
-		return createLockedStoryStudioArtifact({
-			id,
-			summary: `${storyStudioArtifactLabels[id]} is not shipped yet.`,
-			nextAction: {
-				label: 'Live module not shipped',
-				reason: 'This step stays in the Story Studio run order and does not generate yet.',
-				retryable: false
-			}
-		});
-	}
-
-	return {
-		id,
-		label: storyStudioArtifactLabels[id],
-		status: 'locked',
-		summary: notShippedStoryStudioSummary(step),
-		issues: [],
-		wave: step.wave,
-		availability: 'not-shipped',
-		nextAction: {
-			label: 'Live module not shipped',
-			reason: 'This step stays in the Story Studio run order and does not generate yet.',
-			retryable: false
-		}
-	};
 }
 
 function acceptBingeDebtIntoStoryState(

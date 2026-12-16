@@ -24,6 +24,10 @@ import type {
 } from '#lib/story-modules/modules/cold-open-lab/contract.js';
 import type { DropOffSimulatorInput } from '#lib/story-modules/modules/drop-off-simulator/contract.js';
 import type { EarTestInput } from '#lib/story-modules/modules/ear-test/contract.js';
+import type {
+	RepeatableRitualGraph,
+	RepeatableRitualInput
+} from '#lib/story-modules/modules/repeatable-ritual/contract.js';
 import { coldOpenLabOutputSchema } from '#lib/story-modules/modules/cold-open-lab/contract.js';
 import type {
 	CouncilAcceptedArtifact,
@@ -31,7 +35,10 @@ import type {
 	CouncilRejectedArtifact,
 	CouncilReviewInput
 } from '#lib/story-modules/modules/council-review/contract.js';
-import type { ObsessionGraphInput } from '#lib/story-modules/modules/obsession-graph/contract.js';
+import type {
+	ObsessionGraphInput,
+	ObsessionGraphOutput
+} from '#lib/story-modules/modules/obsession-graph/contract.js';
 import type { TropeMutationLabInput } from '#lib/story-modules/modules/trope-mutation-lab/contract.js';
 import { tropeMutationLabOutputSchema } from '#lib/story-modules/modules/trope-mutation-lab/contract.js';
 
@@ -140,6 +147,47 @@ export function buildEarTestInput(
 	return {
 		protagonistName,
 		opening: winner?.text ?? ''
+	};
+}
+
+export function buildRepeatableRitualInput(
+	protagonistName: string,
+	coldOpenOutput: ColdOpenLabOutput,
+	cliffhangerOutput: CliffhangerFuturesOutput,
+	graphOutput?: ObsessionGraphOutput
+): RepeatableRitualInput {
+	const winner =
+		coldOpenOutput.variants.find((variant) => variant.id === coldOpenOutput.winnerId) ??
+		coldOpenOutput.variants[0];
+	const input: RepeatableRitualInput = {
+		protagonistName,
+		opening: winner?.text ?? '',
+		endings: cliffhangerOutput.candidates
+			.map((candidate) => candidate.text)
+			.filter(isNonEmptyString)
+			.join('\n')
+	};
+	const graph = graphOutput ? acceptedRitualGraph(graphOutput) : undefined;
+
+	if (graph) input.graph = graph;
+
+	return input;
+}
+
+function acceptedRitualGraph(graph: ObsessionGraphOutput): RepeatableRitualGraph | undefined {
+	const bargain =
+		graph.variants.find((variant) => variant.id === graph.winnerId) ?? graph.variants[0];
+
+	if (!bargain || graph.nodes.length === 0) return undefined;
+
+	return {
+		desire: bargain.desire,
+		cost: bargain.cost,
+		nodes: graph.nodes.map((node) => ({
+			name: node.name,
+			wants: node.wants,
+			punishedFor: node.punishedFor
+		}))
 	};
 }
 

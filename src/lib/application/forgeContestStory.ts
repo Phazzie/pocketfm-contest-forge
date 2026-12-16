@@ -77,7 +77,8 @@ export class ForgeContestStory {
 					(module) =>
 						module.id !== 'council-review' &&
 						module.id !== 'drop-off-simulator' &&
-						module.id !== 'ear-test'
+						module.id !== 'ear-test' &&
+						module.id !== 'repeatable-ritual'
 				)
 				.map(async (module) => {
 					const result = await this.moduleRunner.run(module, {

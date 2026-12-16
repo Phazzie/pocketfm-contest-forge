@@ -24,7 +24,7 @@ describe('story studio run plan', () => {
 			['ear-test', 2, 'live', 'audio-mouthfeel'],
 			['cliffhanger-futures', 3, 'live', 'cliffhanger-futures'],
 			['trope-mutation-lab', 4, 'live', 'trope-mutation-lab'],
-			['repeatable-ritual', 4, 'not-shipped', 'serial-dna'],
+			['repeatable-ritual', 4, 'live', 'serial-dna'],
 			['council-review', 5, 'live', null]
 		]);
 		expect(storyStudioRunPlan.map((step) => step.id)).toEqual([...storyStudioArtifactIds]);
@@ -55,6 +55,7 @@ describe('story studio run plan', () => {
 			'ear-test',
 			'cliffhanger-futures',
 			'trope-mutation-lab',
+			'repeatable-ritual',
 			'council-review'
 		]);
 	});
@@ -74,7 +75,7 @@ describe('story studio run plan', () => {
 		expect(step('council-review').dependsOn).not.toContain('repeatable-ritual');
 	});
 
-	it('gives each unshipped tool a card that says the live module is not shipped yet', () => {
+	it('no longer marks the repeatable ritual as not shipped', () => {
 		expect(() => notShippedStoryStudioSummary(step('drop-off-simulator'))).toThrow(
 			'drop-off-simulator is a live Story Studio step.'
 		);
@@ -84,8 +85,8 @@ describe('story studio run plan', () => {
 		expect(() => notShippedStoryStudioSummary(step('ear-test'))).toThrow(
 			'ear-test is a live Story Studio step.'
 		);
-		expect(notShippedStoryStudioSummary(step('repeatable-ritual'))).toBe(
-			'The live repeatable ritual is not shipped yet.'
+		expect(() => notShippedStoryStudioSummary(step('repeatable-ritual'))).toThrow(
+			'repeatable-ritual is a live Story Studio step.'
 		);
 
 		const artifacts = assembleStoryStudioArtifacts([
@@ -96,18 +97,18 @@ describe('story studio run plan', () => {
 			waiting('ear-test'),
 			waiting('cliffhanger-futures'),
 			waiting('trope-mutation-lab'),
+			waiting('repeatable-ritual'),
 			waiting('council-review')
 		]);
 		const unshipped = artifacts.filter((artifact) => artifact.availability === 'not-shipped');
 
 		expect(artifacts.map((artifact) => artifact.id)).toEqual([...storyStudioArtifactIds]);
-		expect(unshipped.map((artifact) => artifact.summary)).toEqual([
-			'The live repeatable ritual is not shipped yet.'
-		]);
-		expect(unshipped.every((artifact) => artifact.status === 'locked')).toBe(true);
-		expect(unshipped.every((artifact) => artifact.result === undefined)).toBe(true);
-		expect(unshipped.every((artifact) => artifact.provenance === undefined)).toBe(true);
-		expect(unshipped.every((artifact) => artifact.nextAction?.retryable === false)).toBe(true);
+		expect(unshipped).toEqual([]);
+		expect(artifacts.find((artifact) => artifact.id === 'repeatable-ritual')).toMatchObject({
+			availability: 'live',
+			wave: 4,
+			summary: 'Repeatable ritual is waiting for a live Story Studio run.'
+		});
 		expect(artifacts.find((artifact) => artifact.id === 'cold-open-lab')).toMatchObject({
 			availability: 'live',
 			wave: 1,
