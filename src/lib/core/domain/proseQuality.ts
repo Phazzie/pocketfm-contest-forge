@@ -7,7 +7,10 @@ export type ProseQualityIssueCode =
 	| 'AUDIO_READABILITY_WARNING'
 	| 'GENERIC_WRITING_ADVICE'
 	| 'FAKE_CLIFFHANGER'
-	| 'MISSING_SPECIFIC_COST';
+	| 'MISSING_SPECIFIC_COST'
+	| 'RUBRIC_SPECIFICITY'
+	| 'RUBRIC_CONCRETE_STAKE'
+	| 'RUBRIC_VOICE';
 
 export interface ProseQualityIssue {
 	code: ProseQualityIssueCode;
@@ -265,6 +268,198 @@ export function evaluateModuleProseQuality(review: ProseQualityReview): ProseQua
 		accepted: issues.every((issue) => issue.severity !== 'error'),
 		issues
 	};
+}
+
+const spokenSentenceWordLimit = 32;
+
+const concreteSpecificityTerms = [
+	'bond',
+	'cost',
+	'crown',
+	'debt',
+	'execution',
+	'exile',
+	'family',
+	'knife',
+	'letter',
+	'lover',
+	'memory',
+	'name',
+	'price',
+	'proof',
+	'secret',
+	'shame',
+	'signature',
+	'status',
+	'throne',
+	'trust',
+	'vow'
+];
+
+const scenePressurePlaces = [
+	'altar',
+	'balcony',
+	'court',
+	'crowd',
+	'den',
+	'door',
+	'grave',
+	'hall',
+	'pack',
+	'public',
+	'room',
+	'throne',
+	'trial',
+	'witness'
+];
+
+const scenePressureActs = [
+	'accusation',
+	'accused',
+	'betrayal',
+	'betrays',
+	'debt',
+	'erased',
+	'erases',
+	'execution',
+	'exile',
+	'exposed',
+	'loses',
+	'price',
+	'shame',
+	'stolen',
+	'steals',
+	'threatens',
+	'trap'
+];
+
+const visualContextPatterns = [
+	/\bas pictured\b/,
+	/\bcamera cuts\b/,
+	/\blook at the\b/,
+	/\bon screen\b/,
+	/\bsee the\b/,
+	/\bshown above\b/,
+	/\bthe image shows\b/,
+	/\bwe see\b/
+];
+
+const promotedProsePaddingKeys = new Set([
+	'acquisitionStrategy',
+	'audioNote',
+	'confidence',
+	'debtId',
+	'episodeRange',
+	'firstMinuteQuestion',
+	'futuresScore',
+	'greenlight',
+	'id',
+	'openedInEpisode',
+	'payoffWindow',
+	'recommendationId',
+	'rejectionNotes',
+	'rejectionRisk',
+	'role',
+	'status',
+	'volatility',
+	'winnerId',
+	'winnerRationale'
+]);
+
+export function evaluateProseRubric(review: ProseQualityReview): ProseQualityResult {
+	const lines = promotedLines(review.output);
+	const prose = lines.join(' ');
+	const lowerProse = prose.toLowerCase();
+	const issues: ProseQualityIssue[] = [];
+
+	if (
+		lines.length === 0 ||
+		!hasNamedSubject(prose, review.protagonistName) ||
+		!hasAny(lowerProse, concreteSpecificityTerms)
+	) {
+		issues.push({
+			code: 'RUBRIC_SPECIFICITY',
+			field: `${review.moduleId}.output`,
+			message:
+				'Promoted prose is not specific: names, stakes, objects, secrets, and costs are concrete.',
+			severity: 'error'
+		});
+	}
+
+	if (!hasAny(lowerProse, scenePressurePlaces) || !hasAny(lowerProse, scenePressureActs)) {
+		issues.push({
+			code: 'RUBRIC_CONCRETE_STAKE',
+			field: `${review.moduleId}.output`,
+			message: 'Promoted prose uses abstract stakes without scene pressure.',
+			severity: 'error'
+		});
+	}
+
+	const visualPhrase = visualContextPatterns.find((pattern) => pattern.test(lowerProse));
+	const longSentence = lines.some((line) =>
+		sentencesOf(line).some((sentence) => wordCount(sentence) > spokenSentenceWordLimit)
+	);
+
+	if (visualPhrase || longSentence) {
+		const message =
+			longSentence && !visualPhrase
+				? 'Promoted prose cannot be spoken cleanly.'
+				: 'Promoted prose is not playable by voice: sentences can be understood without visual context.';
+
+		issues.push({
+			code: 'RUBRIC_VOICE',
+			field: `${review.moduleId}.output`,
+			message,
+			severity: 'error'
+		});
+	}
+
+	return {
+		accepted: issues.every((issue) => issue.severity !== 'error'),
+		issues
+	};
+}
+
+function promotedLines(output: unknown): string[] {
+	const root = asRecord(output);
+	if (!root) return [];
+
+	if (Array.isArray(root['variants'])) {
+		return root['variants'].flatMap((variant) => {
+			const candidate = asRecord(variant);
+			const text = candidate ? readString(candidate, 'text') : undefined;
+			return text ? [text] : [];
+		});
+	}
+
+	return collectPromotedStrings(root);
+}
+
+function collectPromotedStrings(value: unknown, key?: string): string[] {
+	if (key && promotedProsePaddingKeys.has(key)) return [];
+	if (typeof value === 'string') {
+		const text = value.trim();
+		return text ? [text] : [];
+	}
+	if (Array.isArray(value)) return value.flatMap((item) => collectPromotedStrings(item));
+
+	const record = asRecord(value);
+	if (!record) return [];
+
+	return Object.entries(record).flatMap(([childKey, child]) =>
+		collectPromotedStrings(child, childKey)
+	);
+}
+
+function sentencesOf(text: string): string[] {
+	return text
+		.split(/[.!?]+/)
+		.map((sentence) => sentence.trim())
+		.filter(Boolean);
+}
+
+function wordCount(sentence: string): number {
+	return sentence.split(/\s+/).filter(Boolean).length;
 }
 
 function extractCandidates(output: unknown): ProseCandidate[] {
