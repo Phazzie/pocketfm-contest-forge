@@ -154,6 +154,17 @@ Rules:
 - The card stays locked until a cold open is accepted.
 - A failed provider call stays a failed card and does not fill in fixture prose.
 
+### Ear test card
+
+Purpose: show a spoken line quoted from the accepted cold open, and the one-breath rewrite.
+
+Rules:
+
+- Show the quoted line, the reason, and the spoken rewrite.
+- The card stays locked until a cold open is accepted.
+- A failed provider call stays a failed card and does not fill in fixture prose.
+- Turning the tool off still uses the Audio Mouthfeel switch.
+
 ### Pilot Timeline
 
 Purpose: show how the first episode moves by minute.

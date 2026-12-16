@@ -26,6 +26,7 @@ describe('forge contest story use case', () => {
 		expect(result.data.moduleResults.map((module) => module.moduleId)).not.toContain(
 			'drop-off-simulator'
 		);
+		expect(result.data.moduleResults.map((module) => module.moduleId)).not.toContain('ear-test');
 		expect(result.data.moduleResults.every((module) => module.status !== 'failed')).toBe(true);
 	});
 

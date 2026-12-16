@@ -21,7 +21,7 @@ describe('story studio run plan', () => {
 			['obsession-graph', 1, 'live', 'desire-lattice'],
 			['binge-debt-ledger', 2, 'live', 'binge-debt-ledger'],
 			['drop-off-simulator', 2, 'live', 'retention-black-box'],
-			['ear-test', 2, 'not-shipped', 'audio-mouthfeel'],
+			['ear-test', 2, 'live', 'audio-mouthfeel'],
 			['cliffhanger-futures', 3, 'live', 'cliffhanger-futures'],
 			['trope-mutation-lab', 4, 'live', 'trope-mutation-lab'],
 			['repeatable-ritual', 4, 'not-shipped', 'serial-dna'],
@@ -30,7 +30,7 @@ describe('story studio run plan', () => {
 		expect(storyStudioRunPlan.map((step) => step.id)).toEqual([...storyStudioArtifactIds]);
 	});
 
-	it('keeps the five live modules on their current dependencies', () => {
+	it('keeps the live modules on their current dependencies', () => {
 		expect(step('cold-open-lab').dependsOn).toEqual([]);
 		expect(step('binge-debt-ledger').dependsOn).toEqual(['cold-open-lab']);
 		expect(step('cliffhanger-futures').dependsOn).toEqual(['cold-open-lab', 'binge-debt-ledger']);
@@ -52,13 +52,14 @@ describe('story studio run plan', () => {
 			'obsession-graph',
 			'binge-debt-ledger',
 			'drop-off-simulator',
+			'ear-test',
 			'cliffhanger-futures',
 			'trope-mutation-lab',
 			'council-review'
 		]);
 	});
 
-	it('puts the four unshipped tools beside the chain without letting them block council', () => {
+	it('keeps the later tools beside the chain without letting them block council', () => {
 		expect(step('obsession-graph').dependsOn).toEqual([]);
 		expect(step('obsession-graph').usesWhenAccepted).toEqual([]);
 		expect(step('drop-off-simulator').dependsOn).toEqual(['cold-open-lab']);
@@ -80,8 +81,8 @@ describe('story studio run plan', () => {
 		expect(() => notShippedStoryStudioSummary(step('obsession-graph'))).toThrow(
 			'obsession-graph is a live Story Studio step.'
 		);
-		expect(notShippedStoryStudioSummary(step('ear-test'))).toBe(
-			'The live ear test is not shipped yet.'
+		expect(() => notShippedStoryStudioSummary(step('ear-test'))).toThrow(
+			'ear-test is a live Story Studio step.'
 		);
 		expect(notShippedStoryStudioSummary(step('repeatable-ritual'))).toBe(
 			'The live repeatable ritual is not shipped yet.'
@@ -92,6 +93,7 @@ describe('story studio run plan', () => {
 			waiting('obsession-graph'),
 			waiting('binge-debt-ledger'),
 			waiting('drop-off-simulator'),
+			waiting('ear-test'),
 			waiting('cliffhanger-futures'),
 			waiting('trope-mutation-lab'),
 			waiting('council-review')
@@ -100,7 +102,6 @@ describe('story studio run plan', () => {
 
 		expect(artifacts.map((artifact) => artifact.id)).toEqual([...storyStudioArtifactIds]);
 		expect(unshipped.map((artifact) => artifact.summary)).toEqual([
-			'The live ear test is not shipped yet.',
 			'The live repeatable ritual is not shipped yet.'
 		]);
 		expect(unshipped.every((artifact) => artifact.status === 'locked')).toBe(true);

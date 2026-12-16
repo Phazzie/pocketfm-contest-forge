@@ -31,6 +31,10 @@ import {
 	dropOffSimulatorFixtureOutput,
 	minuteThreeDropOffOutput
 } from '#lib/story-modules/modules/drop-off-simulator/fixtures.js';
+import {
+	earTestFixtureOutput,
+	paraphrasedEarTestOutput
+} from '#lib/story-modules/modules/ear-test/fixtures.js';
 import type { BingeDebtLedgerOutput } from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
 import type { CliffhangerFuturesOutput } from '#lib/story-modules/modules/cliffhanger-futures/contract.js';
 import type { CouncilReviewOutput } from '#lib/story-modules/modules/council-review/contract.js';
@@ -68,6 +72,7 @@ describe('run live story studio', () => {
 			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
 			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
+			providerSuccess(JSON.stringify(earTestFixtureOutput)),
 			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
 			providerSuccess(JSON.stringify(validTropeMutationLabOutput)),
 			providerSuccess(JSON.stringify(validCouncilReviewOutput))
@@ -102,6 +107,10 @@ describe('run live story studio', () => {
 			).toMatchObject({
 				minute: 'the first minute'
 			});
+			expect(artifactById(result.data.artifacts, 'ear-test').status).toBe('accepted');
+			expect(artifactById(result.data.artifacts, 'ear-test').result?.output).toMatchObject({
+				quotedLine: earTestFixtureOutput.quotedLine
+			});
 			expect(artifactById(result.data.artifacts, 'cliffhanger-futures').status).toBe('accepted');
 			expect(
 				artifactById(result.data.artifacts, 'cliffhanger-futures').result?.output
@@ -120,9 +129,9 @@ describe('run live story studio', () => {
 			});
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 7,
+				accepted: 8,
 				failed: 0,
-				locked: 2
+				locked: 1
 			});
 			expect(result.data.contestFreshness).toMatchObject({
 				source: 'curated',
@@ -200,6 +209,10 @@ describe('run live story studio', () => {
 				status: 'locked',
 				summary: 'Drop-off simulator is locked until a cold-open artifact is accepted.'
 			});
+			expect(artifactById(result.data.artifacts, 'ear-test')).toMatchObject({
+				status: 'locked',
+				summary: 'Ear test is locked until a cold-open artifact is accepted.'
+			});
 			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').status).toBe('locked');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
@@ -218,7 +231,8 @@ describe('run live story studio', () => {
 		const provider = new FakeStoryModuleProvider([
 			providerSuccess(JSON.stringify(validColdOpenOutput)),
 			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
-			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput))
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
+			providerSuccess(JSON.stringify(earTestFixtureOutput))
 		]);
 		const result = await runUseCase(provider, {
 			...defaultForgeRequest,
@@ -235,6 +249,7 @@ describe('run live story studio', () => {
 			expect(artifactById(result.data.artifacts, 'cold-open-lab').status).toBe('accepted');
 			expect(artifactById(result.data.artifacts, 'obsession-graph').status).toBe('accepted');
 			expect(artifactById(result.data.artifacts, 'drop-off-simulator').status).toBe('accepted');
+			expect(artifactById(result.data.artifacts, 'ear-test').status).toBe('accepted');
 			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').status).toBe('locked');
 			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').nextAction).toMatchObject({
 				label: 'Select binge debt ledger'
@@ -250,15 +265,16 @@ describe('run live story studio', () => {
 			expect(artifactById(result.data.artifacts, 'council-review').status).toBe('locked');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 3,
+				accepted: 4,
 				failed: 0,
-				locked: 6
+				locked: 5
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
 			'cold-open-lab',
 			'obsession-graph',
-			'drop-off-simulator'
+			'drop-off-simulator',
+			'ear-test'
 		]);
 	});
 
@@ -317,6 +333,10 @@ describe('run live story studio', () => {
 				status: 'locked',
 				summary: 'Drop-off simulator is locked until a cold-open artifact is accepted.'
 			});
+			expect(artifactById(result.data.artifacts, 'ear-test')).toMatchObject({
+				status: 'locked',
+				summary: 'Ear test is locked until a cold-open artifact is accepted.'
+			});
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
 				accepted: 0,
@@ -370,7 +390,8 @@ describe('run live story studio', () => {
 			providerSuccess(JSON.stringify(validColdOpenOutput)),
 			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerFailure('PROVIDER_TIMEOUT', 'The fake provider timed out.'),
-			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput))
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
+			providerSuccess(JSON.stringify(earTestFixtureOutput))
 		]);
 		const result = await runUseCase(provider);
 
@@ -382,18 +403,20 @@ describe('run live story studio', () => {
 			expect(bingeDebt.result?.output).toBeUndefined();
 			expect(bingeDebt.issues.map((issue) => issue.code)).toContain('PROVIDER_TIMEOUT');
 			expect(artifactById(result.data.artifacts, 'drop-off-simulator').status).toBe('accepted');
+			expect(artifactById(result.data.artifacts, 'ear-test').status).toBe('accepted');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 3,
+				accepted: 4,
 				failed: 1,
-				locked: 5
+				locked: 4
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
 			'cold-open-lab',
 			'obsession-graph',
 			'binge-debt-ledger',
-			'drop-off-simulator'
+			'drop-off-simulator',
+			'ear-test'
 		]);
 	});
 
@@ -403,6 +426,7 @@ describe('run live story studio', () => {
 			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
 			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
+			providerSuccess(JSON.stringify(earTestFixtureOutput)),
 			providerFailure('PROSE_QUALITY_REJECTION', 'The fake provider produced a fake cliffhanger.')
 		]);
 		const result = await runUseCase(provider);
@@ -416,9 +440,9 @@ describe('run live story studio', () => {
 			expect(cliffhanger.issues.map((issue) => issue.code)).toContain('PROSE_QUALITY_REJECTION');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 4,
+				accepted: 5,
 				failed: 1,
-				locked: 4
+				locked: 3
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
@@ -426,6 +450,7 @@ describe('run live story studio', () => {
 			'obsession-graph',
 			'binge-debt-ledger',
 			'drop-off-simulator',
+			'ear-test',
 			'cliffhanger-futures'
 		]);
 	});
@@ -436,6 +461,7 @@ describe('run live story studio', () => {
 			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
 			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
+			providerSuccess(JSON.stringify(earTestFixtureOutput)),
 			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
 			providerFailure('SCHEMA_VALIDATION_FAILED', 'The fake provider returned a weak trope.')
 		]);
@@ -450,9 +476,9 @@ describe('run live story studio', () => {
 			expect(trope.issues.map((issue) => issue.code)).toContain('SCHEMA_VALIDATION_FAILED');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 5,
+				accepted: 6,
 				failed: 1,
-				locked: 3
+				locked: 2
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
@@ -460,6 +486,7 @@ describe('run live story studio', () => {
 			'obsession-graph',
 			'binge-debt-ledger',
 			'drop-off-simulator',
+			'ear-test',
 			'cliffhanger-futures',
 			'trope-mutation-lab'
 		]);
@@ -471,6 +498,7 @@ describe('run live story studio', () => {
 			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
 			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
+			providerSuccess(JSON.stringify(earTestFixtureOutput)),
 			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
 			providerSuccess(JSON.stringify(validTropeMutationLabOutput)),
 			providerFailure('PROVIDER_TIMEOUT', 'The fake council provider timed out.')
@@ -486,9 +514,9 @@ describe('run live story studio', () => {
 			expect(council.issues.map((issue) => issue.code)).toContain('PROVIDER_TIMEOUT');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 6,
+				accepted: 7,
 				failed: 1,
-				locked: 2
+				locked: 1
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
@@ -496,6 +524,7 @@ describe('run live story studio', () => {
 			'obsession-graph',
 			'binge-debt-ledger',
 			'drop-off-simulator',
+			'ear-test',
 			'cliffhanger-futures',
 			'trope-mutation-lab',
 			'council-review'
@@ -652,6 +681,7 @@ describe('run live story studio', () => {
 		for (const id of [
 			'binge-debt-ledger',
 			'drop-off-simulator',
+			'ear-test',
 			'cliffhanger-futures',
 			'trope-mutation-lab',
 			'council-review'
@@ -855,7 +885,12 @@ describe('run live story studio', () => {
 		expect(advanced.run.steps.find((step) => step.id === 'binge-debt-ledger')?.status).toBe(
 			'accepted'
 		);
-		for (const id of ['cliffhanger-futures', 'trope-mutation-lab', 'council-review'] as const) {
+		for (const id of [
+			'ear-test',
+			'cliffhanger-futures',
+			'trope-mutation-lab',
+			'council-review'
+		] as const) {
 			expect(advanced.run.steps.find((step) => step.id === id)?.status).toBe('pending');
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
@@ -865,6 +900,217 @@ describe('run live story studio', () => {
 			'drop-off-simulator'
 		]);
 		expect(provider.requests).toHaveLength(4);
+	});
+
+	it('keeps the ear test locked and makes no provider call without an accepted cold open', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(earTestFixtureOutput))
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		if (!brief) throw new Error('missing brief');
+		const artifact = await new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{ now: () => new Date(requestedAt) }
+		).runSavedStep({
+			artifactId: 'ear-test',
+			request: defaultForgeRequest,
+			brief,
+			artifacts: []
+		});
+
+		expect(artifact).toMatchObject({
+			status: 'locked',
+			summary: 'Ear test is locked until a cold-open artifact is accepted.'
+		});
+		expect(artifact.result).toBeUndefined();
+		expect(provider.requests).toHaveLength(0);
+	});
+
+	it('keeps the ear test locked when its mechanism is off', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(earTestFixtureOutput))
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		if (!brief) throw new Error('missing brief');
+		const artifact = await new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{ now: () => new Date(requestedAt) }
+		).runSavedStep({
+			artifactId: 'ear-test',
+			request: {
+				...defaultForgeRequest,
+				selectedMechanisms: defaultForgeRequest.selectedMechanisms.filter(
+					(id) => id !== 'audio-mouthfeel'
+				)
+			},
+			brief,
+			artifacts: [acceptedColdOpen(validColdOpenOutput)]
+		});
+
+		expect(artifact.status).toBe('locked');
+		expect(artifact.summary).toContain('mechanism is not selected');
+		expect(provider.requests).toHaveLength(0);
+	});
+
+	it('quotes a line from the accepted cold open', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(earTestFixtureOutput))
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		if (!brief) throw new Error('missing brief');
+		const artifact = await new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{ now: () => new Date(requestedAt) }
+		).runSavedStep({
+			artifactId: 'ear-test',
+			request: defaultForgeRequest,
+			brief,
+			artifacts: [acceptedColdOpen(validColdOpenOutput)]
+		});
+		const output = artifact.result?.output;
+		const quotedLine =
+			output &&
+			typeof output === 'object' &&
+			'quotedLine' in output &&
+			typeof output.quotedLine === 'string'
+				? output.quotedLine
+				: '';
+		const opening = String(provider.requests[0]?.input.opening ?? '');
+		const spoken = validColdOpenOutput.variants[0]?.text ?? '';
+
+		expect(artifact.status).toBe('accepted');
+		expect(opening).toBe(spoken);
+		expect(opening).not.toContain(validColdOpenOutput.variants[0]?.firstMinuteQuestion);
+		expect(quotedLine).toBe(spoken);
+		expect(opening).toContain(quotedLine);
+		expect(provider.requests).toHaveLength(1);
+		expect(provider.requests[0]?.moduleId).toBe('ear-test');
+	});
+
+	it('rejects a quoted line that is not in the accepted cold open', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(paraphrasedEarTestOutput))
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		if (!brief) throw new Error('missing brief');
+		const artifact = await new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{ now: () => new Date(requestedAt) }
+		).runSavedStep({
+			artifactId: 'ear-test',
+			request: defaultForgeRequest,
+			brief,
+			artifacts: [acceptedColdOpen(validColdOpenOutput)]
+		});
+
+		expect(artifact.status).toBe('failed');
+		expect(artifact.result?.output).toBeUndefined();
+		expect(artifact.issues.map((issue) => issue.message).join(' ')).toContain(
+			'quoted line does not occur in the accepted cold open'
+		);
+		expect(provider.requests).toHaveLength(1);
+	});
+
+	it('turns an ear-test provider failure into a failed step and leaves the other steps pending', async () => {
+		const provider = new FakeStoryModuleProvider([
+			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
+			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
+			providerFailure('PROVIDER_UNAVAILABLE', 'The ear test provider failed.'),
+			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput))
+		]);
+		const research = new InMemoryContestResearchRepository();
+		const studio = new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{
+				now: () => new Date(requestedAt),
+				nowMs: () => new Date(requestedAt).getTime()
+			}
+		);
+		const quota = new InMemoryAccessQuota();
+		const runs = new InMemoryStoryRun();
+		const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+		const started = await startStoryRun({
+			identity: { status: 'signed-in', userId },
+			clientAddress: undefined,
+			deniedAttemptKey: 'denied',
+			verifyAccessCode: () => undefined,
+			quota: { port: quota },
+			briefs: { port: new InMemoryContestBriefStore() },
+			runs: { port: runs },
+			request: defaultForgeRequest,
+			modelId: 'grok-4.7',
+			provider: 'xai',
+			submissionKey: randomUUID(),
+			now: new Date(requestedAt)
+		});
+		if (!started.ok || !started.exposed) {
+			throw new Error(started.ok ? 'missing stored run' : started.failure.error.message);
+		}
+
+		const advance = () =>
+			advanceStoryRun({
+				runs,
+				runId: started.run.id,
+				userId,
+				presentedToken: started.cookieToken ?? null,
+				budget: { maxRunDurationMs: 285_000, minimumRemainingMs: 70_000 },
+				nowMs: () => new Date(requestedAt).getTime(),
+				runStep: ({ run, stepId, budgetStartedAtMs }) =>
+					studio.runSavedStep({
+						artifactId: stepId,
+						request: run.request,
+						brief: run.brief,
+						artifacts: run.steps.map((step) => step.artifact),
+						budgetStartedAtMs
+					})
+			});
+
+		const first = await advance();
+		expect(first.ok).toBe(true);
+		const second = await advance();
+		expect(second.ok).toBe(true);
+		const advanced = await advance();
+
+		expect(advanced.ok).toBe(true);
+		if (!advanced.ok) return;
+		const earTest = advanced.run.steps.find((step) => step.id === 'ear-test');
+		expect(earTest?.status).toBe('failed');
+		expect(earTest?.artifact.result?.output).toBeUndefined();
+		expect(earTest?.artifact.summary).not.toContain('no breath left');
+		expect(advanced.run.steps.find((step) => step.id === 'cliffhanger-futures')?.status).toBe(
+			'accepted'
+		);
+		for (const id of ['trope-mutation-lab', 'council-review'] as const) {
+			expect(advanced.run.steps.find((step) => step.id === id)?.status).toBe('pending');
+		}
+		expect(advanced.run.steps.find((step) => step.id === 'repeatable-ritual')?.status).toBe(
+			'locked'
+		);
+		expect(provider.requests.map((request) => request.moduleId)).toEqual([
+			'cold-open-lab',
+			'obsession-graph',
+			'binge-debt-ledger',
+			'drop-off-simulator',
+			'ear-test',
+			'cliffhanger-futures'
+		]);
+		expect(provider.requests).toHaveLength(6);
 	});
 });
 

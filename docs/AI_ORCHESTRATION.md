@@ -239,14 +239,15 @@ for the UI to render. Provider failures remain visible as failed or locked story
 action does not replace them with fixture prose.
 
 The production action also respects the writer's selected mechanisms before spending provider calls.
-`cold-open-lab`, `obsession-graph`, `binge-debt-ledger`, `drop-off-simulator`, `cliffhanger-futures`,
-and `trope-mutation-lab` run only when their matching mechanism is selected; otherwise their
-artifacts remain locked and no provider request is made for that module. `obsession-graph` needs the
-seed and the pinned brief. It does not read a cold open. `drop-off-simulator` needs an accepted cold
-open. It names a minute that appears in that opening. If the cold open is off, or no cold open is
-accepted, the step stays locked and makes no provider call. `council-review` runs only after the
-original four live artifacts are accepted. A failed obsession graph or a failed drop-off does not
-block it.
+`cold-open-lab`, `obsession-graph`, `binge-debt-ledger`, `drop-off-simulator`, `ear-test`,
+`cliffhanger-futures`, and `trope-mutation-lab` run only when their matching mechanism is selected;
+otherwise their artifacts remain locked and no provider request is made for that module.
+`obsession-graph` needs the seed and the pinned brief. It does not read a cold open.
+`drop-off-simulator` needs an accepted cold open. It names a minute that appears in that opening.
+`ear-test` needs an accepted cold open. It quotes a spoken line from that opening and does not read
+the first-minute question. If the cold open is off, or no cold open is accepted, those steps stay
+locked and make no provider call. `council-review` runs only after the original four live artifacts
+are accepted. A failed obsession graph, a failed drop-off, or a failed ear test does not block it.
 
 The run order is declared in `src/lib/core/domain/storyStudioRunPlan.ts`. The first submit saves the
 run and does not call a model. Each later request advances at most two ready steps through
@@ -255,17 +256,22 @@ The first wave can run the cold open and the obsession graph together. A provide
 graph is a failed step and does not invent prose. The steps that have not run stay pending. The
 second wave can run the promise ledger and the drop-off simulator together, because both wait only
 on an accepted cold open. A provider failure on the drop-off is a failed step and does not invent
-prose. Cliffhanger futures, trope mutation, and council stay pending. Ear test and repeatable ritual
-stay locked steps and are not registered modules. Their cards say the live module is not shipped
-yet. Selecting those buttons does not call a provider and does not fill the card with fixture prose.
-A deselected live module stays locked and makes no provider call. A not-shipped card does not block
-council review. The obsession graph and the drop-off simulator use the same prose floor and rubric
-as the other live modules. For the graph, that includes the lines the board shows besides the
-bargain text. For the drop-off, that includes the minute, the sentence before the drop, the reason,
-and the replacement. A minute has to appear in the accepted opening. The preceding sentence
-has to occur in that opening, as a quote, not a paraphrase. An id does not count. If the
-opening names no minute, the cold open itself is the first minute. A rubric miss is a failed
-artifact. The gate does not call the provider a second time.
+prose. The ear test also waits only on that cold open, so it is ready in the same wave as the ledger
+and the drop-off. A wave still leases two steps, so the ear test runs on the following wave, beside
+cliffhanger futures. A provider failure on the ear test is a failed step and does not invent prose.
+Trope mutation and council stay pending. Repeatable ritual stays a locked step and is not a
+registered module. Its card says the live module is not shipped yet. Selecting that button does not
+call a provider and does not fill the card with fixture prose. A deselected live module stays locked
+and makes no provider call. A not-shipped card does not block council review. The obsession graph,
+the drop-off simulator, and the ear test use the same prose floor and rubric as the other live
+modules. For the graph, that includes the lines the board shows besides the bargain text. For the
+drop-off, that includes the minute, the sentence before the drop, the reason, and the replacement.
+For the ear test, that includes the quoted line, the reason, and the spoken rewrite. A minute has to
+appear in the accepted opening. The preceding sentence and the ear-test quoted line have to occur in
+that opening, as a quote, not a paraphrase. The ear test reads only the winner's spoken line, so a
+first-minute question is not a quote. An id does not count. If the opening names no minute, the cold
+open itself is the first minute. A rubric miss is a failed artifact. The gate does not call the
+provider a second time.
 
 The route uses a deployment-specific budget for the full Story Studio chain. The SvelteKit Vercel
 adapter is configured with a 300-second function max duration, while the route's xAI transport

@@ -23,6 +23,7 @@ import type {
 	ColdOpenLabOutput
 } from '#lib/story-modules/modules/cold-open-lab/contract.js';
 import type { DropOffSimulatorInput } from '#lib/story-modules/modules/drop-off-simulator/contract.js';
+import type { EarTestInput } from '#lib/story-modules/modules/ear-test/contract.js';
 import { coldOpenLabOutputSchema } from '#lib/story-modules/modules/cold-open-lab/contract.js';
 import type {
 	CouncilAcceptedArtifact,
@@ -125,6 +126,20 @@ export function buildDropOffSimulatorInput(
 	return {
 		protagonistName,
 		opening
+	};
+}
+
+export function buildEarTestInput(
+	protagonistName: string,
+	coldOpenOutput: ColdOpenLabOutput
+): EarTestInput {
+	const winner =
+		coldOpenOutput.variants.find((variant) => variant.id === coldOpenOutput.winnerId) ??
+		coldOpenOutput.variants[0];
+
+	return {
+		protagonistName,
+		opening: winner?.text ?? ''
 	};
 }
 
