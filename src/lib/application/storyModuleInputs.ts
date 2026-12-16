@@ -22,11 +22,18 @@ import type {
 	ColdOpenLabInput,
 	ColdOpenLabOutput
 } from '#lib/story-modules/modules/cold-open-lab/contract.js';
-import type { DropOffSimulatorInput } from '#lib/story-modules/modules/drop-off-simulator/contract.js';
-import type { EarTestInput } from '#lib/story-modules/modules/ear-test/contract.js';
-import type {
-	RepeatableRitualGraph,
-	RepeatableRitualInput
+import {
+	dropOffSimulatorOutputSchema,
+	type DropOffSimulatorInput
+} from '#lib/story-modules/modules/drop-off-simulator/contract.js';
+import {
+	earTestOutputSchema,
+	type EarTestInput
+} from '#lib/story-modules/modules/ear-test/contract.js';
+import {
+	repeatableRitualOutputSchema,
+	type RepeatableRitualGraph,
+	type RepeatableRitualInput
 } from '#lib/story-modules/modules/repeatable-ritual/contract.js';
 import { coldOpenLabOutputSchema } from '#lib/story-modules/modules/cold-open-lab/contract.js';
 import type {
@@ -35,9 +42,11 @@ import type {
 	CouncilRejectedArtifact,
 	CouncilReviewInput
 } from '#lib/story-modules/modules/council-review/contract.js';
-import type {
-	ObsessionGraphInput,
-	ObsessionGraphOutput
+import { visibleCouncilReviewInput } from '#lib/story-modules/modules/council-review/prompts.js';
+import {
+	obsessionGraphOutputSchema,
+	type ObsessionGraphInput,
+	type ObsessionGraphOutput
 } from '#lib/story-modules/modules/obsession-graph/contract.js';
 import type { TropeMutationLabInput } from '#lib/story-modules/modules/trope-mutation-lab/contract.js';
 import { tropeMutationLabOutputSchema } from '#lib/story-modules/modules/trope-mutation-lab/contract.js';
@@ -275,7 +284,7 @@ export function buildCouncilReviewInput(
 	brief: ContestBrief,
 	artifacts: StoryStudioArtifact[]
 ): CouncilReviewInput {
-	return {
+	return visibleCouncilReviewInput({
 		seed: {
 			workingTitle: request.seed.workingTitle,
 			protagonistName: request.seed.protagonistName,
@@ -296,7 +305,7 @@ export function buildCouncilReviewInput(
 			.map(toCouncilAcceptedArtifact),
 		rejectedArtifacts: artifacts.flatMap(toCouncilRejectedArtifact),
 		priorQualityIssues: artifacts.flatMap(toCouncilArtifactIssues)
-	};
+	});
 }
 
 export function buildModuleInput(
@@ -385,11 +394,70 @@ function evidenceForArtifact(artifact: StoryStudioArtifact): string[] {
 		case 'council-review':
 			return [artifact.summary];
 		case 'obsession-graph':
+			return obsessionGraphEvidence(artifact);
 		case 'drop-off-simulator':
+			return dropOffSimulatorEvidence(artifact);
 		case 'ear-test':
+			return earTestEvidence(artifact);
 		case 'repeatable-ritual':
-			return [artifact.summary];
+			return repeatableRitualEvidence(artifact);
 	}
+}
+
+function obsessionGraphEvidence(artifact: StoryStudioArtifact): string[] {
+	const parsed = obsessionGraphOutputSchema.safeParse(artifact.result?.output);
+
+	if (!parsed.success) return [artifact.summary];
+
+	const winner =
+		parsed.data.variants.find((variant) => variant.id === parsed.data.winnerId) ??
+		parsed.data.variants[0];
+
+	return [
+		winner?.desire,
+		winner?.text,
+		winner?.cost,
+		...parsed.data.nodes.flatMap((node) => [node.name, node.wants, node.hides, node.punishedFor]),
+		parsed.data.winnerRationale
+	].filter(isNonEmptyString);
+}
+
+function dropOffSimulatorEvidence(artifact: StoryStudioArtifact): string[] {
+	const parsed = dropOffSimulatorOutputSchema.safeParse(artifact.result?.output);
+
+	if (!parsed.success) return [artifact.summary];
+
+	return [
+		parsed.data.minute,
+		parsed.data.precedingSentence,
+		parsed.data.reason,
+		...parsed.data.variants.map((variant) => variant.text)
+	].filter(isNonEmptyString);
+}
+
+function earTestEvidence(artifact: StoryStudioArtifact): string[] {
+	const parsed = earTestOutputSchema.safeParse(artifact.result?.output);
+
+	if (!parsed.success) return [artifact.summary];
+
+	return [
+		parsed.data.quotedLine,
+		parsed.data.reason,
+		...parsed.data.variants.map((variant) => variant.text)
+	].filter(isNonEmptyString);
+}
+
+function repeatableRitualEvidence(artifact: StoryStudioArtifact): string[] {
+	const parsed = repeatableRitualOutputSchema.safeParse(artifact.result?.output);
+
+	if (!parsed.success) return [artifact.summary];
+
+	return [
+		parsed.data.ritual,
+		parsed.data.forbiddenVariation,
+		parsed.data.escalation,
+		...parsed.data.variants.map((variant) => variant.text)
+	].filter(isNonEmptyString);
 }
 
 function coldOpenEvidence(artifact: StoryStudioArtifact): string[] {

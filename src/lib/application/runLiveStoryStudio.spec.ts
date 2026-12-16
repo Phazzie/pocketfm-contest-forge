@@ -160,10 +160,14 @@ describe('run live story studio', () => {
 			(request) => request.moduleId === 'council-review'
 		);
 		const councilInput = JSON.stringify(councilRequest?.input);
-		expect(councilInput).not.toContain('obsession-graph');
-		expect(councilInput).not.toContain('drop-off-simulator');
-		expect(councilInput).not.toContain('ear-test');
-		expect(councilInput).not.toContain('repeatable-ritual');
+		expect(councilInput).toContain('obsession-graph');
+		expect(councilInput).toContain('loving the person who benefited from her erasure');
+		expect(councilInput).toContain('drop-off-simulator');
+		expect(councilInput).toContain(dropOffSimulatorFixtureOutput.reason);
+		expect(councilInput).toContain('ear-test');
+		expect(councilInput).toContain(earTestFixtureOutput.reason);
+		expect(councilInput).toContain('repeatable-ritual');
+		expect(councilInput).toContain(repeatableRitualFixtureOutput.ritual);
 		expect(councilInput).not.toContain('not shipped yet');
 	});
 
@@ -1375,6 +1379,181 @@ describe('run live story studio', () => {
 			'repeatable-ritual'
 		]);
 		expect(provider.requests).toHaveLength(8);
+	});
+
+	it('runs council from the original four artifacts when the four new tools are locked', async () => {
+		const provider = new FakeStoryModuleProvider([
+			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
+			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
+			providerSuccess(JSON.stringify(validTropeMutationLabOutput)),
+			providerSuccess(JSON.stringify(validCouncilReviewOutput))
+		]);
+		const result = await runUseCase(provider, {
+			...defaultForgeRequest,
+			selectedMechanisms: [
+				'cold-open-split-test',
+				'binge-debt-ledger',
+				'cliffhanger-futures',
+				'trope-mutation-lab'
+			]
+		});
+
+		expect(result.success).toBe(true);
+		if (!result.success) return;
+		expect(artifactById(result.data.artifacts, 'council-review').status).toBe('accepted');
+		for (const id of [
+			'obsession-graph',
+			'drop-off-simulator',
+			'ear-test',
+			'repeatable-ritual'
+		] as const) {
+			const artifact = artifactById(result.data.artifacts, id);
+			expect(artifact.status).toBe('locked');
+			expect(artifact.result?.output).toBeUndefined();
+			expect(artifact.summary).toContain('mechanism is not selected');
+		}
+		const councilRequest = provider.requests.find(
+			(request) => request.moduleId === 'council-review'
+		);
+		const councilText = [
+			JSON.stringify(councilRequest?.input),
+			...(councilRequest?.messages.map((message) => message.content) ?? [])
+		].join('\n');
+		expect(councilText).toContain('cold-open-lab');
+		expect(councilText).toContain('binge-debt-ledger');
+		expect(councilText).toContain('cliffhanger-futures');
+		expect(councilText).toContain('trope-mutation-lab');
+		expect(councilText).not.toContain('obsession-graph');
+		expect(councilText).not.toContain('drop-off-simulator');
+		expect(councilText).not.toContain('ear-test');
+		expect(councilText).not.toContain('repeatable-ritual');
+		expect(councilText).not.toContain('mechanism is not selected');
+		expect(councilText).not.toContain('loving the person who benefited from her erasure');
+		expect(councilText).not.toContain(earTestFixtureOutput.reason);
+		expect(councilText).not.toContain(dropOffSimulatorFixtureOutput.reason);
+		expect(councilText).not.toContain(repeatableRitualFixtureOutput.ritual);
+		expect(provider.requests.map((request) => request.moduleId)).toEqual([
+			'cold-open-lab',
+			'binge-debt-ledger',
+			'cliffhanger-futures',
+			'trope-mutation-lab',
+			'council-review'
+		]);
+	});
+
+	it('includes an accepted obsession desire in council input without requiring the ear test', async () => {
+		const provider = new FakeStoryModuleProvider([
+			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
+			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
+			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
+			providerSuccess(JSON.stringify(validTropeMutationLabOutput)),
+			providerSuccess(JSON.stringify(repeatableRitualFixtureOutput)),
+			providerSuccess(JSON.stringify(validCouncilReviewOutput))
+		]);
+		const result = await runUseCase(provider, {
+			...defaultForgeRequest,
+			selectedMechanisms: defaultForgeRequest.selectedMechanisms.filter(
+				(id) => id !== 'audio-mouthfeel'
+			)
+		});
+
+		expect(result.success).toBe(true);
+		if (!result.success) return;
+		expect(artifactById(result.data.artifacts, 'obsession-graph').status).toBe('accepted');
+		expect(artifactById(result.data.artifacts, 'ear-test').status).toBe('locked');
+		expect(artifactById(result.data.artifacts, 'council-review').status).toBe('accepted');
+		const councilRequest = provider.requests.find(
+			(request) => request.moduleId === 'council-review'
+		);
+		const councilText = JSON.stringify(councilRequest?.input);
+		expect(councilText).toContain('loving the person who benefited from her erasure');
+		expect(councilText).toContain('obsession-graph');
+		expect(councilText).not.toContain('ear-test');
+		expect(councilText).not.toContain(earTestFixtureOutput.reason);
+		expect(provider.requests.map((request) => request.moduleId)).not.toContain('ear-test');
+	});
+
+	it('records a failed drop-off and still accepts council without that prose', async () => {
+		const provider = new FakeStoryModuleProvider([
+			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
+			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
+			providerFailure('PROVIDER_UNAVAILABLE', 'The drop-off provider failed.'),
+			providerSuccess(JSON.stringify(earTestFixtureOutput)),
+			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
+			providerSuccess(JSON.stringify(validTropeMutationLabOutput)),
+			providerSuccess(JSON.stringify(repeatableRitualFixtureOutput)),
+			providerSuccess(JSON.stringify(validCouncilReviewOutput))
+		]);
+		const result = await runUseCase(provider);
+
+		expect(result.success).toBe(true);
+		if (!result.success) return;
+		const dropOff = artifactById(result.data.artifacts, 'drop-off-simulator');
+		expect(dropOff.status).toBe('failed');
+		expect(dropOff.result?.output).toBeUndefined();
+		expect(dropOff.issues.map((issue) => issue.code)).toContain('PROVIDER_UNAVAILABLE');
+		expect(dropOff.summary).not.toContain('stolen crown');
+		expect(dropOff.summary).not.toContain(dropOffSimulatorFixtureOutput.reason);
+		expect(artifactById(result.data.artifacts, 'council-review').status).toBe('accepted');
+		const councilRequest = provider.requests.find(
+			(request) => request.moduleId === 'council-review'
+		);
+		const councilText = [
+			JSON.stringify(councilRequest?.input),
+			...(councilRequest?.messages.map((message) => message.content) ?? [])
+		].join('\n');
+		expect(councilText).not.toContain('drop-off-simulator');
+		expect(councilText).not.toContain('The drop-off provider failed.');
+		expect(councilText).not.toContain(dropOffSimulatorFixtureOutput.reason);
+		expect(
+			provider.requests.filter((request) => request.moduleId === 'council-review')
+		).toHaveLength(1);
+	});
+
+	it('keeps the ear test and the drop-off simulator out of council input when the cold open is off', async () => {
+		const provider = new FakeStoryModuleProvider([
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
+			providerSuccess(JSON.stringify(validCouncilReviewOutput))
+		]);
+		const result = await runUseCase(provider, {
+			...defaultForgeRequest,
+			selectedMechanisms: defaultForgeRequest.selectedMechanisms.filter(
+				(id) => id !== 'cold-open-split-test'
+			)
+		});
+
+		expect(result.success).toBe(true);
+		if (!result.success) return;
+		expect(artifactById(result.data.artifacts, 'cold-open-lab').status).toBe('locked');
+		expect(artifactById(result.data.artifacts, 'drop-off-simulator')).toMatchObject({
+			status: 'locked',
+			summary: 'Drop-off simulator is locked until a cold-open artifact is accepted.'
+		});
+		expect(artifactById(result.data.artifacts, 'ear-test')).toMatchObject({
+			status: 'locked',
+			summary: 'Ear test is locked until a cold-open artifact is accepted.'
+		});
+		expect(
+			artifactById(result.data.artifacts, 'drop-off-simulator').result?.output
+		).toBeUndefined();
+		expect(artifactById(result.data.artifacts, 'ear-test').result?.output).toBeUndefined();
+		expect(artifactById(result.data.artifacts, 'council-review').status).toBe('locked');
+		expect(provider.requests.map((request) => request.moduleId)).not.toContain('council-review');
+		expect(provider.requests.map((request) => request.moduleId)).not.toContain('ear-test');
+		expect(provider.requests.map((request) => request.moduleId)).not.toContain(
+			'drop-off-simulator'
+		);
+		for (const request of provider.requests) {
+			const serialized = JSON.stringify(request.input);
+			expect(serialized).not.toContain('ear-test');
+			expect(serialized).not.toContain('drop-off-simulator');
+			expect(serialized).not.toContain(earTestFixtureOutput.reason);
+			expect(serialized).not.toContain(dropOffSimulatorFixtureOutput.reason);
+		}
 	});
 });
 

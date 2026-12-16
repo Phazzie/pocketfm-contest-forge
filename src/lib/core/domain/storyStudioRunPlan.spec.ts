@@ -73,6 +73,12 @@ describe('story studio run plan', () => {
 		expect(step('council-review').dependsOn).not.toContain('drop-off-simulator');
 		expect(step('council-review').dependsOn).not.toContain('ear-test');
 		expect(step('council-review').dependsOn).not.toContain('repeatable-ritual');
+		expect(step('council-review').usesWhenAccepted).toEqual([
+			'obsession-graph',
+			'drop-off-simulator',
+			'ear-test',
+			'repeatable-ritual'
+		]);
 	});
 
 	it('no longer marks the repeatable ritual as not shipped', () => {

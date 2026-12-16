@@ -77,6 +77,7 @@ import {
 	buildTropeMutationLabProviderInput,
 	buildTropeMutationLabProviderMessages
 } from '#lib/story-modules/modules/trope-mutation-lab/prompts.js';
+import { councilRequiredArtifactIds } from '#lib/story-modules/modules/council-review/contract.js';
 import {
 	buildCouncilReviewProviderInput,
 	buildCouncilReviewProviderMessages
@@ -238,7 +239,11 @@ export class RunLiveStoryStudio {
 			coldOpenArtifact,
 			bingeDebtArtifact,
 			cliffhangerArtifact,
-			tropeArtifact
+			tropeArtifact,
+			obsessionArtifact,
+			dropOffArtifact,
+			earTestArtifact,
+			ritualArtifact
 		];
 		const councilArtifact = await this.runCouncilReview({
 			request,
@@ -249,14 +254,7 @@ export class RunLiveStoryStudio {
 			requestedAt,
 			budget
 		});
-		const artifacts = assembleStoryStudioArtifacts([
-			...priorArtifacts,
-			obsessionArtifact,
-			dropOffArtifact,
-			earTestArtifact,
-			ritualArtifact,
-			councilArtifact
-		]);
+		const artifacts = assembleStoryStudioArtifacts([...priorArtifacts, councilArtifact]);
 
 		return {
 			success: true,
@@ -358,7 +356,11 @@ export class RunLiveStoryStudio {
 						stored('cold-open-lab'),
 						stored('binge-debt-ledger'),
 						stored('cliffhanger-futures'),
-						stored('trope-mutation-lab')
+						stored('trope-mutation-lab'),
+						stored('obsession-graph'),
+						stored('drop-off-simulator'),
+						stored('ear-test'),
+						stored('repeatable-ritual')
 					],
 					storyState,
 					brief: input.brief,
@@ -1015,7 +1017,11 @@ export class RunLiveStoryStudio {
 		requestedAt: Date;
 		budget: RunLiveStoryStudioBudget;
 	}): Promise<StoryStudioArtifact> {
-		if (!input.priorArtifacts.every((artifact) => artifact.status === 'accepted')) {
+		const requiredAccepted = councilRequiredArtifactIds.every((id) =>
+			input.priorArtifacts.some((artifact) => artifact.id === id && artifact.status === 'accepted')
+		);
+
+		if (!requiredAccepted) {
 			return lockedCouncilArtifact({
 				label: 'Accept prior artifacts first',
 				reason:

@@ -92,7 +92,7 @@ export const storyStudioRunPlan: readonly StoryStudioRunPlanStep[] = [
 		mechanismId: null,
 		wave: 5,
 		dependsOn: ['cold-open-lab', 'binge-debt-ledger', 'cliffhanger-futures', 'trope-mutation-lab'],
-		usesWhenAccepted: [],
+		usesWhenAccepted: ['obsession-graph', 'drop-off-simulator', 'ear-test', 'repeatable-ritual'],
 		availability: 'live'
 	}
 ];
