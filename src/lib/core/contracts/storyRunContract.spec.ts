@@ -59,7 +59,8 @@ describe('story run contract', () => {
 		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan)).toEqual([
 			'obsession-graph',
 			'binge-debt-ledger',
-			'drop-off-simulator'
+			'drop-off-simulator',
+			'ear-test'
 		]);
 
 		const graph = steps.find((step) => step.id === 'obsession-graph');
@@ -67,7 +68,8 @@ describe('story run contract', () => {
 		graph.status = 'accepted';
 		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan)).toEqual([
 			'binge-debt-ledger',
-			'drop-off-simulator'
+			'drop-off-simulator',
+			'ear-test'
 		]);
 
 		const binge = steps.find((step) => step.id === 'binge-debt-ledger');
@@ -76,10 +78,12 @@ describe('story run contract', () => {
 		binge.leaseExpiresAtMs = 1_000;
 		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan, 1_000)).toEqual([
 			'binge-debt-ledger',
-			'drop-off-simulator'
+			'drop-off-simulator',
+			'ear-test'
 		]);
 		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan, 999)).toEqual([
-			'drop-off-simulator'
+			'drop-off-simulator',
+			'ear-test'
 		]);
 	});
 

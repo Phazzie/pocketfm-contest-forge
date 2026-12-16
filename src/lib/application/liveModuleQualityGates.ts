@@ -14,6 +14,10 @@ import {
 	dropOffSimulatorOutputSchema
 } from '#lib/story-modules/modules/drop-off-simulator/contract.js';
 import {
+	earTestInputSchema,
+	earTestOutputSchema
+} from '#lib/story-modules/modules/ear-test/contract.js';
+import {
 	obsessionGraphInputSchema,
 	obsessionGraphOutputSchema
 } from '#lib/story-modules/modules/obsession-graph/contract.js';
@@ -78,6 +82,13 @@ export const defaultLiveModuleQualityGateRegistry: LiveModuleQualityGateRegistry
 		{
 			buildReview: buildDropOffSimulatorQualityReview,
 			qualityGate: evaluateDropOffSimulatorQuality
+		}
+	],
+	[
+		'ear-test',
+		{
+			buildReview: buildEarTestQualityReview,
+			qualityGate: evaluateEarTestQuality
 		}
 	],
 	[
@@ -335,7 +346,76 @@ function displayedDropOffLines(
 }
 
 function precedingSentenceOccursInOpening(sentence: string, opening: string): boolean {
-	const quoted = normalizeQuotedText(sentence);
+	return quotedTextOccursInOpening(sentence, opening);
+}
+
+function buildEarTestQualityReview(request: LiveModuleQualityReviewRequest): ProseQualityReview {
+	const protagonistName = readStringProperty(request.input, 'protagonistName');
+
+	return {
+		moduleId: request.moduleId,
+		...(protagonistName ? { protagonistName } : {}),
+		input: request.input,
+		output: request.output
+	};
+}
+
+export function evaluateEarTestQuality(review: ProseQualityReview): ProseQualityResult {
+	const parsedOutput = earTestOutputSchema.safeParse(review.output);
+
+	if (!parsedOutput.success) return evaluateModuleProseQuality(review);
+
+	const output = parsedOutput.data;
+	const floor = evaluateModuleProseQuality(proseReview(review, displayedEarTestLines(output)));
+	const rubric = evaluateProseRubric(
+		proseReview(review, displayedEarTestLines(output, { includeSpokenLine: false }))
+	);
+	const issues = [...floor.issues, ...rubric.issues];
+	const parsedInput = earTestInputSchema.safeParse(review.input);
+
+	if (!parsedInput.success) {
+		issues.push({
+			code: 'MISSING_SPECIFIC_COST',
+			field: `${review.moduleId}.input`,
+			message: 'Ear test needs the accepted cold open before it can check the quoted line.',
+			severity: 'error'
+		});
+	} else if (!quotedTextOccursInOpening(output.quotedLine, parsedInput.data.opening)) {
+		issues.push({
+			code: 'MISSING_SPECIFIC_COST',
+			field: `${review.moduleId}.quotedLine`,
+			message: 'Ear test quoted line does not occur in the accepted cold open.',
+			severity: 'error'
+		});
+	}
+
+	return {
+		accepted: issues.every((issue) => issue.severity !== 'error'),
+		issues
+	};
+}
+
+function displayedEarTestLines(
+	output: {
+		quotedLine: string;
+		reason: string;
+		variants: { text: string }[];
+	},
+	options: { includeSpokenLine?: boolean } = {}
+): string[] {
+	const includeSpokenLine = options.includeSpokenLine ?? true;
+
+	return [
+		output.quotedLine,
+		output.reason,
+		...(includeSpokenLine ? output.variants.map((variant) => variant.text) : [])
+	]
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0);
+}
+
+function quotedTextOccursInOpening(quotedLine: string, opening: string): boolean {
+	const quoted = normalizeQuotedText(quotedLine);
 	const source = normalizeQuotedText(opening);
 
 	return quoted.length > 0 && source.includes(quoted);

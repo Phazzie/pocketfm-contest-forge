@@ -40,6 +40,15 @@ import {
 	buildDropOffSimulatorProviderMessages
 } from '#lib/story-modules/modules/drop-off-simulator/prompts.js';
 import {
+	earTestFixtureInput,
+	earTestFixtureOutput
+} from '#lib/story-modules/modules/ear-test/fixtures.js';
+import { earTestModule } from '#lib/story-modules/modules/ear-test/module.js';
+import {
+	buildEarTestProviderInput,
+	buildEarTestProviderMessages
+} from '#lib/story-modules/modules/ear-test/prompts.js';
+import {
 	buildColdOpenLabProviderInput,
 	buildColdOpenLabProviderMessages
 } from '#lib/story-modules/modules/cold-open-lab/prompts.js';
@@ -276,6 +285,11 @@ describe('live module executor', () => {
 				output: dropOffSimulatorFixtureOutput,
 				protagonistName: 'Mara Vey'
 			},
+			{
+				moduleId: 'ear-test',
+				output: earTestFixtureOutput,
+				protagonistName: 'Mara Vey'
+			},
 			{ moduleId: 'binge-debt-ledger', output: validBingeDebtLedgerOutput },
 			{ moduleId: 'cliffhanger-futures', output: cliffhangerFuturesFixtureOutput },
 			{ moduleId: 'trope-mutation-lab', output: tropeMutationLabFixtureOutput },
@@ -331,6 +345,17 @@ describe('live module executor', () => {
 				run: runDropOffSimulator
 			},
 			{
+				moduleId: 'ear-test',
+				output: {
+					...earTestFixtureOutput,
+					variants: earTestFixtureOutput.variants.map((variant) => ({
+						...variant,
+						text: unspeakable(variant.text)
+					}))
+				},
+				run: runEarTest
+			},
+			{
 				moduleId: 'binge-debt-ledger',
 				output: {
 					...validBingeDebtLedgerOutput,
@@ -374,6 +399,7 @@ describe('live module executor', () => {
 			'cold-open-lab',
 			'obsession-graph',
 			'drop-off-simulator',
+			'ear-test',
 			'binge-debt-ledger',
 			'cliffhanger-futures',
 			'trope-mutation-lab',
@@ -810,6 +836,20 @@ async function runDropOffSimulator(
 		context,
 		messages: buildDropOffSimulatorProviderMessages(dropOffSimulatorFixtureInput),
 		providerInput: buildDropOffSimulatorProviderInput(dropOffSimulatorFixtureInput)
+	});
+}
+
+async function runEarTest(provider: StoryModuleProvider, config?: LiveModuleExecutorConfig) {
+	const context = {
+		...createModuleFixtureContext(earTestFixtureInput),
+		mode: 'live' as const
+	};
+
+	return new LiveModuleExecutor(provider, config).run({
+		module: earTestModule,
+		context,
+		messages: buildEarTestProviderMessages(earTestFixtureInput),
+		providerInput: buildEarTestProviderInput(earTestFixtureInput)
 	});
 }
 

@@ -17,6 +17,7 @@ describe('story module registry', () => {
 			'cliffhanger-futures',
 			'binge-debt-ledger',
 			'drop-off-simulator',
+			'ear-test',
 			'trope-mutation-lab',
 			'council-review'
 		]);

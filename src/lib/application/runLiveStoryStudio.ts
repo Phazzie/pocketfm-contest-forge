@@ -6,6 +6,7 @@ import {
 	buildBingeDebtLedgerInputFromColdOpen,
 	buildCouncilReviewInput,
 	buildDropOffSimulatorInput,
+	buildEarTestInput,
 	buildObsessionGraphInput,
 	buildCliffhangerFuturesInputFromLiveArtifacts,
 	buildColdOpenLabInput,
@@ -56,6 +57,10 @@ import {
 	buildDropOffSimulatorProviderInput,
 	buildDropOffSimulatorProviderMessages
 } from '#lib/story-modules/modules/drop-off-simulator/prompts.js';
+import {
+	buildEarTestProviderInput,
+	buildEarTestProviderMessages
+} from '#lib/story-modules/modules/ear-test/prompts.js';
 import {
 	buildBingeDebtLedgerProviderInput,
 	buildBingeDebtLedgerProviderMessages
@@ -186,6 +191,15 @@ export class RunLiveStoryStudio {
 			requestedAt,
 			budget
 		});
+		const earTestArtifact = await this.runEarTest({
+			request,
+			executor,
+			coldOpenArtifact,
+			storyState,
+			brief,
+			requestedAt,
+			budget
+		});
 		const cliffhangerArtifact = await this.runCliffhangerFutures({
 			request,
 			executor,
@@ -226,6 +240,7 @@ export class RunLiveStoryStudio {
 			...priorArtifacts,
 			obsessionArtifact,
 			dropOffArtifact,
+			earTestArtifact,
 			councilArtifact
 		]);
 
@@ -347,6 +362,15 @@ export class RunLiveStoryStudio {
 					budget
 				});
 			case 'ear-test':
+				return this.runEarTest({
+					request: input.request,
+					executor,
+					coldOpenArtifact: stored('cold-open-lab'),
+					storyState,
+					brief: input.brief,
+					requestedAt,
+					budget
+				});
 			case 'repeatable-ritual':
 				return notShippedSavedArtifact(input.artifactId);
 		}
@@ -610,6 +634,72 @@ export class RunLiveStoryStudio {
 			'drop-off-simulator',
 			toStoryModulePlanResult(module, result)
 		);
+	}
+
+	private async runEarTest(input: {
+		request: ForgeRequest;
+		executor: LiveModuleExecutor;
+		coldOpenArtifact: StoryStudioArtifact;
+		storyState: ReturnType<typeof createStoryStateFromForgeRequest>;
+		brief: ContestBrief;
+		requestedAt: Date;
+		budget: RunLiveStoryStudioBudget;
+	}): Promise<StoryStudioArtifact> {
+		if (!hasSelectedMechanism(input.request, 'audio-mouthfeel')) {
+			return lockedForUnselectedMechanism({
+				id: 'ear-test',
+				label: 'Select audio mouthfeel',
+				reason: 'Ear test only runs when the Audio Mouthfeel mechanism is selected.'
+			});
+		}
+
+		const parsedColdOpen = coldOpenLabOutputSchema.safeParse(input.coldOpenArtifact.result?.output);
+
+		if (input.coldOpenArtifact.status !== 'accepted' || !parsedColdOpen.success) {
+			return createLockedStoryStudioArtifact({
+				id: 'ear-test',
+				summary: 'Ear test is locked until a cold-open artifact is accepted.',
+				nextAction: {
+					label: 'Accept cold open first',
+					reason:
+						'Ear test needs an accepted cold open so it can quote a spoken line from that opening.',
+					retryable: true
+				}
+			});
+		}
+
+		const module = this.moduleRegistry.find('ear-test');
+
+		if (!module) {
+			return createLockedStoryStudioArtifact({
+				id: 'ear-test',
+				nextAction: {
+					label: 'Register ear-test',
+					reason: 'Ear test is not registered in the story module registry.',
+					retryable: false
+				}
+			});
+		}
+
+		if (!this.hasBudgetForProviderCall(input.budget)) {
+			return lockedForInsufficientRunBudget('ear-test');
+		}
+
+		const earTestInput = buildEarTestInput(input.request.seed.protagonistName, parsedColdOpen.data);
+		const result = await input.executor.run({
+			module,
+			context: {
+				input: earTestInput,
+				storyState: input.storyState,
+				contestBrief: input.brief,
+				mode: 'live',
+				now: input.requestedAt
+			},
+			messages: buildEarTestProviderMessages(earTestInput, promptContext(input)),
+			providerInput: buildEarTestProviderInput(earTestInput, promptContext(input))
+		});
+
+		return storyModuleResultToStudioArtifact('ear-test', toStoryModulePlanResult(module, result));
 	}
 
 	private async runCliffhangerFutures(input: {
