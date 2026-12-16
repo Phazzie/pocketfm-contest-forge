@@ -5,6 +5,7 @@ import { toStoryModulePlanResult } from '#lib/application/storyModulePlanResult.
 import {
 	buildBingeDebtLedgerInputFromColdOpen,
 	buildCouncilReviewInput,
+	buildObsessionGraphInput,
 	buildCliffhangerFuturesInputFromLiveArtifacts,
 	buildColdOpenLabInput,
 	buildTropeMutationLabInputFromLiveArtifacts
@@ -45,6 +46,10 @@ import {
 	buildColdOpenLabProviderInput,
 	buildColdOpenLabProviderMessages
 } from '#lib/story-modules/modules/cold-open-lab/prompts.js';
+import {
+	buildObsessionGraphProviderInput,
+	buildObsessionGraphProviderMessages
+} from '#lib/story-modules/modules/obsession-graph/prompts.js';
 import { coldOpenLabOutputSchema } from '#lib/story-modules/modules/cold-open-lab/contract.js';
 import {
 	buildBingeDebtLedgerProviderInput,
@@ -149,6 +154,14 @@ export class RunLiveStoryStudio {
 			requestedAt,
 			budget
 		});
+		const obsessionArtifact = await this.runObsessionGraph({
+			request,
+			executor,
+			storyState,
+			brief,
+			requestedAt,
+			budget
+		});
 		const bingeDebtArtifact = await this.runBingeDebtLedger({
 			request,
 			executor,
@@ -195,7 +208,11 @@ export class RunLiveStoryStudio {
 			requestedAt,
 			budget
 		});
-		const artifacts = assembleStoryStudioArtifacts([...priorArtifacts, councilArtifact]);
+		const artifacts = assembleStoryStudioArtifacts([
+			...priorArtifacts,
+			obsessionArtifact,
+			councilArtifact
+		]);
 
 		return {
 			success: true,
@@ -240,6 +257,15 @@ export class RunLiveStoryStudio {
 		switch (input.artifactId) {
 			case 'cold-open-lab':
 				return this.runColdOpenLab({
+					request: input.request,
+					executor,
+					storyState,
+					brief: input.brief,
+					requestedAt,
+					budget
+				});
+			case 'obsession-graph':
+				return this.runObsessionGraph({
 					request: input.request,
 					executor,
 					storyState,
@@ -295,7 +321,6 @@ export class RunLiveStoryStudio {
 					requestedAt,
 					budget
 				});
-			case 'obsession-graph':
 			case 'drop-off-simulator':
 			case 'ear-test':
 			case 'repeatable-ritual':
@@ -357,6 +382,64 @@ export class RunLiveStoryStudio {
 
 		return storyModuleResultToStudioArtifact(
 			'cold-open-lab',
+			toStoryModulePlanResult(module, result)
+		);
+	}
+
+	private async runObsessionGraph(input: {
+		request: ForgeRequest;
+		executor: LiveModuleExecutor;
+		storyState: ReturnType<typeof createStoryStateFromForgeRequest>;
+		brief: ContestBrief;
+		requestedAt: Date;
+		budget: RunLiveStoryStudioBudget;
+	}): Promise<StoryStudioArtifact> {
+		if (!hasSelectedMechanism(input.request, 'desire-lattice')) {
+			return lockedForUnselectedMechanism({
+				id: 'obsession-graph',
+				label: 'Select desire lattice',
+				reason: 'Obsession graph only runs when the Desire Lattice mechanism is selected.'
+			});
+		}
+
+		const module = this.moduleRegistry.find('obsession-graph');
+
+		if (!module) {
+			return {
+				id: 'obsession-graph',
+				label: 'Obsession graph',
+				status: 'failed',
+				summary: 'Obsession graph is not registered, so Story Studio cannot run it.',
+				issues: [
+					{
+						code: 'MODULE_NOT_REGISTERED',
+						message: 'Obsession graph is not registered in the story module registry.',
+						severity: 'error'
+					}
+				]
+			};
+		}
+
+		if (!this.hasBudgetForProviderCall(input.budget)) {
+			return lockedForInsufficientRunBudget('obsession-graph');
+		}
+
+		const graphInput = buildObsessionGraphInput(input.request, input.brief);
+		const result = await input.executor.run({
+			module,
+			context: {
+				input: graphInput,
+				storyState: input.storyState,
+				contestBrief: input.brief,
+				mode: 'live',
+				now: input.requestedAt
+			},
+			messages: buildObsessionGraphProviderMessages(graphInput, promptContext(input)),
+			providerInput: buildObsessionGraphProviderInput(graphInput, promptContext(input))
+		});
+
+		return storyModuleResultToStudioArtifact(
+			'obsession-graph',
 			toStoryModulePlanResult(module, result)
 		);
 	}

@@ -29,8 +29,26 @@ import type {
 	CouncilRejectedArtifact,
 	CouncilReviewInput
 } from '#lib/story-modules/modules/council-review/contract.js';
+import type { ObsessionGraphInput } from '#lib/story-modules/modules/obsession-graph/contract.js';
 import type { TropeMutationLabInput } from '#lib/story-modules/modules/trope-mutation-lab/contract.js';
 import { tropeMutationLabOutputSchema } from '#lib/story-modules/modules/trope-mutation-lab/contract.js';
+
+export function buildObsessionGraphInput(
+	request: ForgeRequest,
+	brief: ContestBrief
+): ObsessionGraphInput {
+	return {
+		workingTitle: request.seed.workingTitle,
+		protagonistName: request.seed.protagonistName,
+		logline: request.seed.logline,
+		emotionalPromise: request.seed.emotionalPromise,
+		tabooLever: request.seed.tabooLever,
+		contestName: brief.contestName,
+		contestLane: brief.id,
+		mandatoryElements: brief.mandatoryElements,
+		riskTolerance: request.riskTolerance
+	};
+}
 
 export function buildColdOpenLabInput(
 	request: ForgeRequest,
@@ -213,6 +231,8 @@ export function buildModuleInput(
 	switch (moduleId) {
 		case 'cold-open-lab':
 			return buildColdOpenLabInput(request, brief);
+		case 'obsession-graph':
+			return buildObsessionGraphInput(request, brief);
 		case 'cliffhanger-futures':
 			return buildCliffhangerFuturesInput(request, brief, pilot);
 		case 'binge-debt-ledger':

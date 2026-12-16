@@ -4,14 +4,13 @@
 
 ## Purpose / Big Picture
 
-A writer can see the full Story Studio run order before the four unwired tools exist. Cold open,
-promise ledger, ending market, trope lab, and council review still generate as they do now. Drop-off
-simulator, obsession graph, ear test, and repeatable ritual stay on the board as locked cards that
-say the live module is not shipped yet. Selecting those buttons does not call a model and does not
-invent fixture prose.
+A writer can see the full Story Studio run order. Cold open, the obsession graph, promise ledger,
+ending market, trope lab, and council review generate. Drop-off simulator, ear test, and repeatable
+ritual stay on the board as locked cards that say the live module is not shipped yet. Selecting
+those buttons does not call a model and does not invent fixture prose.
 
-Open the studio. The artifact runway lists nine steps in wave order. The four unshipped cards use a
-blue "not shipped" stamp. The five live cards stay gold while they are waiting for a run.
+Open the studio. The artifact runway lists nine steps in wave order. The three unshipped cards use a
+blue "not shipped" stamp. The live cards stay gold while they are waiting for a run.
 
 ## Progress
 

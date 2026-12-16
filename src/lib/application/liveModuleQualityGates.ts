@@ -9,6 +9,10 @@ import {
 	type ProseQualityReview
 } from '#lib/core/domain/proseQuality.js';
 import { bingeDebtLedgerOutputSchema } from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
+import {
+	obsessionGraphInputSchema,
+	obsessionGraphOutputSchema
+} from '#lib/story-modules/modules/obsession-graph/contract.js';
 import { cliffhangerFuturesOutputSchema } from '#lib/story-modules/modules/cliffhanger-futures/contract.js';
 import {
 	tropeMutationLabInputSchema,
@@ -59,6 +63,13 @@ export const defaultLiveModuleQualityGateRegistry: LiveModuleQualityGateRegistry
 		}
 	],
 	[
+		'obsession-graph',
+		{
+			buildReview: buildObsessionGraphQualityReview,
+			qualityGate: evaluateObsessionGraphQuality
+		}
+	],
+	[
 		'binge-debt-ledger',
 		{
 			buildReview: buildBingeDebtLedgerQualityReview,
@@ -103,6 +114,73 @@ function buildColdOpenQualityReview(request: LiveModuleQualityReviewRequest): Pr
 		moduleId: request.moduleId,
 		output: request.output
 	};
+}
+
+function buildObsessionGraphQualityReview(
+	request: LiveModuleQualityReviewRequest
+): ProseQualityReview {
+	const protagonistName = readStringProperty(request.input, 'protagonistName');
+
+	return {
+		moduleId: request.moduleId,
+		...(protagonistName ? { protagonistName } : {}),
+		input: request.input,
+		output: request.output
+	};
+}
+
+export function evaluateObsessionGraphQuality(review: ProseQualityReview): ProseQualityResult {
+	const floor = evaluateModuleProseQuality(review);
+	const parsedOutput = obsessionGraphOutputSchema.safeParse(review.output);
+
+	if (!parsedOutput.success) return floor;
+
+	const issues = [...floor.issues];
+	const parsedInput = obsessionGraphInputSchema.safeParse(review.input);
+
+	if (!parsedInput.success) {
+		issues.push({
+			code: 'MISSING_SPECIFIC_COST',
+			field: `${review.moduleId}.input`,
+			message: 'Obsession graph needs the seed before it can check desire.',
+			severity: 'error'
+		});
+	} else if (!namesSeedDesire(proseValues(parsedOutput.data), desireTerms(parsedInput.data))) {
+		issues.push({
+			code: 'MISSING_SPECIFIC_COST',
+			field: `${review.moduleId}.output`,
+			message: 'Obsession graph names no desire from the seed.',
+			severity: 'error'
+		});
+	}
+
+	return {
+		accepted: issues.every((issue) => issue.severity !== 'error'),
+		issues
+	};
+}
+
+function desireTerms(input: { emotionalPromise: string; tabooLever: string }): string[] {
+	const terms = `${input.emotionalPromise} ${input.tabooLever}`
+		.toLowerCase()
+		.split(/[^a-z0-9]+/)
+		.filter((term) => term.length >= 5 && !desireStopWords.has(term));
+
+	return [...new Set(terms)];
+}
+
+function namesSeedDesire(prose: string, terms: string[]): boolean {
+	return terms.some((term) => new RegExp(`\\b${term}\\b`, 'i').test(prose));
+}
+
+function proseValues(value: unknown): string {
+	if (typeof value === 'string') return value;
+	if (Array.isArray(value)) return value.map((item) => proseValues(item)).join(' ');
+	if (!value || typeof value !== 'object') return '';
+
+	return Object.values(value)
+		.map((item) => proseValues(item))
+		.join(' ');
 }
 
 function buildBingeDebtLedgerQualityReview(
@@ -580,6 +658,27 @@ function tropeSceneTermsForGenre(genre: string): string[] {
 	const terms = new Set([...tropeSceneTerms, ...(tropeSceneTermsByGenre[genre] ?? [])]);
 	return [...terms];
 }
+
+const desireStopWords = new Set([
+	'about',
+	'again',
+	'being',
+	'could',
+	'every',
+	'from',
+	'makes',
+	'other',
+	'person',
+	'should',
+	'someone',
+	'their',
+	'there',
+	'these',
+	'those',
+	'which',
+	'would',
+	'your'
+]);
 
 const debtCostTerms = [
 	'betrayal',
