@@ -2,6 +2,7 @@
 
 import {
 	evaluateModuleProseQuality,
+	evaluateProseRubric,
 	GENERIC_WRITING_ADVICE_PHRASES,
 	type ProseQualityIssue,
 	type ProseQualityResult,
@@ -19,6 +20,19 @@ import {
 } from '#lib/story-modules/modules/council-review/contract.js';
 
 export type LiveModuleQualityGate = (review: ProseQualityReview) => ProseQualityResult;
+
+export function evaluateLiveModuleQuality(
+	review: ProseQualityReview,
+	floor: LiveModuleQualityGate = evaluateModuleProseQuality
+): ProseQualityResult {
+	const floorResult = floor(review);
+	const rubricResult = evaluateProseRubric(review);
+
+	return {
+		accepted: floorResult.accepted && rubricResult.accepted,
+		issues: [...floorResult.issues, ...rubricResult.issues]
+	};
+}
 
 export interface LiveModuleQualityReviewRequest {
 	moduleId: string;

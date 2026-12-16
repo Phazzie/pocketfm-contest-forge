@@ -34,8 +34,12 @@ module output. It rejects obvious generic advice, abstract scene pressure, fake 
 questions without payoff paths, missing named/concrete subjects, and missing cost/debt/status or
 relationship pressure. It may emit audio-readability warnings for long spoken sentences.
 
-This gate is intentionally a floor, not a taste engine. Passing it means output is structurally
-acceptable enough to show or critique; it does not prove that the story choice is excellent.
+This gate is intentionally a floor, not a taste engine. Passing the floor does not promote the
+prose. Accepted module output must also meet the Quality Bar for specificity, a concrete stake,
+and voice that can be read aloud: names, stakes, objects, secrets, and costs are concrete; the
+prose does not use abstract stakes without scene pressure; and sentences can be understood
+without visual context. Prose that cannot be spoken cleanly is a failed artifact. The gate does
+not call a model. Council review remains the critique.
 
 ## AI Council Review
 

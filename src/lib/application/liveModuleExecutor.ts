@@ -6,6 +6,7 @@ import {
 } from '#lib/core/domain/proseQuality.js';
 import {
 	defaultLiveModuleQualityGateRegistry,
+	evaluateLiveModuleQuality,
 	type LiveModuleQualityGate,
 	type LiveModuleQualityGateRegistry
 } from '#lib/application/liveModuleQualityGates.js';
@@ -280,7 +281,8 @@ export class LiveModuleExecutor {
 			input: parsedInput.data,
 			output: parsedOutput.data
 		});
-		const qualityResult = (qualityGateConfig.qualityGate ?? this.defaultQualityGate)(qualityReview);
+		const floor = qualityGateConfig.qualityGate ?? this.defaultQualityGate;
+		const qualityResult = evaluateLiveModuleQuality(qualityReview, floor);
 		const qualityIssues = qualityResult.issues.map(moduleIssueFromProseIssue);
 
 		if (!qualityResult.accepted) {

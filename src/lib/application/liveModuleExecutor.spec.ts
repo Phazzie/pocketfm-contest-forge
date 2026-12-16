@@ -1,6 +1,7 @@
 // Created: 2026-05-28 04:21
 
 import { describe, expect, it } from 'vitest';
+import { evaluateProseRubric } from '#lib/core/domain/proseQuality.js';
 import { LiveModuleExecutor, type LiveModuleExecutorConfig } from './liveModuleExecutor';
 import type {
 	StoryModuleProvider,
@@ -211,6 +212,135 @@ describe('live module executor', () => {
 		expect(result.status).toBe('failed');
 		expect(result.issues.map((issue) => issue.code)).toContain('PROSE_QUALITY_REJECTION');
 		expect(result.trackingEvents.map((event) => event.type)).toContain('quality-rejection');
+	});
+
+	it('rejects a generic line that names no person, place, or stake from the seed', async () => {
+		const genericLine = 'the story should raise the stakes and keep readers engaged.';
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(genericColdOpenOutput(genericLine)))
+		);
+		const result = await runColdOpen(provider);
+
+		expect(genericLine.toLowerCase()).not.toContain(
+			coldOpenLabFixtureInput.protagonistName.toLowerCase()
+		);
+		expect(genericLine.toLowerCase()).not.toContain('court');
+		expect(genericLine.toLowerCase()).not.toContain('crown');
+		expect(genericLine.toLowerCase()).not.toContain('lover');
+		expect(result.status).toBe('failed');
+		expect(result.output).toBeUndefined();
+		expect(result.issues.map((issue) => issue.code)).toContain('PROSE_QUALITY_REJECTION');
+		expect(provider.requests).toHaveLength(1);
+	});
+
+	it('fails a floor-passing line that misses the rubric without calling the provider again', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(floorPassingRubricFailingColdOpen()))
+		);
+		const result = await runColdOpen(provider);
+		const messages = result.issues.map((issue) => issue.message).join(' ');
+
+		expect(result.status).toBe('failed');
+		expect(result.output).toBeUndefined();
+		expect(messages).toContain('names, stakes, objects, secrets, and costs are concrete');
+		expect(messages).toContain('abstract stakes without scene pressure');
+		expect(provider.requests).toHaveLength(1);
+	});
+
+	it('keeps the current accepted module fixtures accepted by the shared rubric', () => {
+		const accepted = [
+			{ moduleId: 'cold-open-lab', output: validColdOpenOutput, protagonistName: 'Mara Vey' },
+			{ moduleId: 'binge-debt-ledger', output: validBingeDebtLedgerOutput },
+			{ moduleId: 'cliffhanger-futures', output: cliffhangerFuturesFixtureOutput },
+			{ moduleId: 'trope-mutation-lab', output: tropeMutationLabFixtureOutput },
+			{ moduleId: 'council-review', output: councilReviewFixtureOutput }
+		] as const;
+
+		for (const fixture of accepted) {
+			const rubric = evaluateProseRubric(fixture);
+			expect(rubric.accepted, fixture.moduleId).toBe(true);
+			expect(rubric.issues, fixture.moduleId).toEqual([]);
+		}
+	});
+
+	it('holds every current module to the same rubric without a second provider call', async () => {
+		const cases: Array<{
+			moduleId: string;
+			output: unknown;
+			run: (
+				provider: StoryModuleProvider
+			) => Promise<{ status: string; output?: unknown; issues: { message: string }[] }>;
+		}> = [
+			{
+				moduleId: 'cold-open-lab',
+				output: {
+					...validColdOpenOutput,
+					variants: validColdOpenOutput.variants.map((variant) => ({
+						...variant,
+						text: unspeakable(variant.text)
+					}))
+				},
+				run: runColdOpen
+			},
+			{
+				moduleId: 'binge-debt-ledger',
+				output: {
+					...validBingeDebtLedgerOutput,
+					openedDebts: validBingeDebtLedgerOutput.openedDebts.map((debt, index) =>
+						index === 0 ? { ...debt, label: unspeakable(debt.label) } : debt
+					)
+				},
+				run: runBingeDebtLedger
+			},
+			{
+				moduleId: 'cliffhanger-futures',
+				output: {
+					...cliffhangerFuturesFixtureOutput,
+					candidates: cliffhangerFuturesFixtureOutput.candidates.map((candidate, index) =>
+						index === 0 ? { ...candidate, text: unspeakable(candidate.text) } : candidate
+					)
+				},
+				run: runCliffhangerFutures
+			},
+			{
+				moduleId: 'trope-mutation-lab',
+				output: {
+					...tropeMutationLabFixtureOutput,
+					sceneProof: unspeakable(tropeMutationLabFixtureOutput.sceneProof)
+				},
+				run: runTropeMutationLab
+			},
+			{
+				moduleId: 'council-review',
+				output: {
+					...councilReviewFixtureOutput,
+					roles: councilReviewFixtureOutput.roles.map((role, index) =>
+						index === 0 ? { ...role, revisionMove: unspeakable(role.revisionMove) } : role
+					)
+				},
+				run: runCouncilReview
+			}
+		];
+
+		expect(cases.map((item) => item.moduleId)).toEqual([
+			'cold-open-lab',
+			'binge-debt-ledger',
+			'cliffhanger-futures',
+			'trope-mutation-lab',
+			'council-review'
+		]);
+
+		for (const item of cases) {
+			const provider = new FakeStoryModuleProvider(providerSuccess(JSON.stringify(item.output)));
+			const result = await item.run(provider);
+
+			expect(result.status, item.moduleId).toBe('failed');
+			expect(result.output, item.moduleId).toBeUndefined();
+			expect(provider.requests, item.moduleId).toHaveLength(1);
+			expect(result.issues.map((issue) => issue.message).join(' '), item.moduleId).toContain(
+				'cannot be spoken cleanly'
+			);
+		}
 	});
 
 	it('accepts valid binge-debt ledger JSON through its module-specific quality gate', async () => {
@@ -708,6 +838,39 @@ function providerFailure(
 		model: 'fake-grok-4.2',
 		latencyMs: 1500,
 		generatedAt
+	};
+}
+
+function unspeakable(text: string): string {
+	const stem = text.replace(/[.!?]+$/g, '').trim();
+	const padding =
+		'while every listening witness counts the same debt again before anyone in the room can breathe or understand which public price the court just demanded from her family';
+
+	return `${stem} ${padding}.`;
+}
+
+function genericColdOpenOutput(genericLine: string): ColdOpenLabOutput {
+	return {
+		...validColdOpenOutput,
+		variants: validColdOpenOutput.variants.map((variant) => ({
+			...variant,
+			text: genericLine,
+			firstMinuteQuestion: 'What happens next in the story?',
+			audioNote: 'Keep the opening generic for now.',
+			acquisitionStrategy: 'Add tension here.'
+		})),
+		winnerRationale: 'This should hook the audience.',
+		rejectionNotes: ['Make it compelling later.']
+	};
+}
+
+function floorPassingRubricFailingColdOpen(): ColdOpenLabOutput {
+	return {
+		...validColdOpenOutput,
+		variants: validColdOpenOutput.variants.map((variant) => ({
+			...variant,
+			text: 'Mara waits in silence.'
+		}))
 	};
 }
 
