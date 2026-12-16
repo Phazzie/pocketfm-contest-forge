@@ -49,6 +49,15 @@ import {
 	buildEarTestProviderMessages
 } from '#lib/story-modules/modules/ear-test/prompts.js';
 import {
+	repeatableRitualFixtureInput,
+	repeatableRitualFixtureOutput
+} from '#lib/story-modules/modules/repeatable-ritual/fixtures.js';
+import { repeatableRitualModule } from '#lib/story-modules/modules/repeatable-ritual/module.js';
+import {
+	buildRepeatableRitualProviderInput,
+	buildRepeatableRitualProviderMessages
+} from '#lib/story-modules/modules/repeatable-ritual/prompts.js';
+import {
 	buildColdOpenLabProviderInput,
 	buildColdOpenLabProviderMessages
 } from '#lib/story-modules/modules/cold-open-lab/prompts.js';
@@ -290,6 +299,11 @@ describe('live module executor', () => {
 				output: earTestFixtureOutput,
 				protagonistName: 'Mara Vey'
 			},
+			{
+				moduleId: 'repeatable-ritual',
+				output: repeatableRitualFixtureOutput,
+				protagonistName: 'Mara Vey'
+			},
 			{ moduleId: 'binge-debt-ledger', output: validBingeDebtLedgerOutput },
 			{ moduleId: 'cliffhanger-futures', output: cliffhangerFuturesFixtureOutput },
 			{ moduleId: 'trope-mutation-lab', output: tropeMutationLabFixtureOutput },
@@ -356,6 +370,17 @@ describe('live module executor', () => {
 				run: runEarTest
 			},
 			{
+				moduleId: 'repeatable-ritual',
+				output: {
+					...repeatableRitualFixtureOutput,
+					variants: repeatableRitualFixtureOutput.variants.map((variant) => ({
+						...variant,
+						text: unspeakable(variant.text)
+					}))
+				},
+				run: runRepeatableRitual
+			},
+			{
 				moduleId: 'binge-debt-ledger',
 				output: {
 					...validBingeDebtLedgerOutput,
@@ -400,6 +425,7 @@ describe('live module executor', () => {
 			'obsession-graph',
 			'drop-off-simulator',
 			'ear-test',
+			'repeatable-ritual',
 			'binge-debt-ledger',
 			'cliffhanger-futures',
 			'trope-mutation-lab',
@@ -836,6 +862,23 @@ async function runDropOffSimulator(
 		context,
 		messages: buildDropOffSimulatorProviderMessages(dropOffSimulatorFixtureInput),
 		providerInput: buildDropOffSimulatorProviderInput(dropOffSimulatorFixtureInput)
+	});
+}
+
+async function runRepeatableRitual(
+	provider: StoryModuleProvider,
+	config?: LiveModuleExecutorConfig
+) {
+	const context = {
+		...createModuleFixtureContext(repeatableRitualFixtureInput),
+		mode: 'live' as const
+	};
+
+	return new LiveModuleExecutor(provider, config).run({
+		module: repeatableRitualModule,
+		context,
+		messages: buildRepeatableRitualProviderMessages(repeatableRitualFixtureInput),
+		providerInput: buildRepeatableRitualProviderInput(repeatableRitualFixtureInput)
 	});
 }
 

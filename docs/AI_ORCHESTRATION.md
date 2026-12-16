@@ -240,8 +240,9 @@ action does not replace them with fixture prose.
 
 The production action also respects the writer's selected mechanisms before spending provider calls.
 `cold-open-lab`, `obsession-graph`, `binge-debt-ledger`, `drop-off-simulator`, `ear-test`,
-`cliffhanger-futures`, and `trope-mutation-lab` run only when their matching mechanism is selected;
-otherwise their artifacts remain locked and no provider request is made for that module.
+`cliffhanger-futures`, `trope-mutation-lab`, and `repeatable-ritual` run only when their matching
+mechanism is selected; otherwise their artifacts remain locked and no provider request is made for
+that module.
 `obsession-graph` needs the seed and the pinned brief. It does not read a cold open.
 `drop-off-simulator` needs an accepted cold open. It names a minute that appears in that opening.
 `ear-test` needs an accepted cold open. It quotes a spoken line from that opening and does not read
@@ -259,19 +260,23 @@ on an accepted cold open. A provider failure on the drop-off is a failed step an
 prose. The ear test also waits only on that cold open, so it is ready in the same wave as the ledger
 and the drop-off. A wave still leases two steps, so the ear test runs on the following wave, beside
 cliffhanger futures. A provider failure on the ear test is a failed step and does not invent prose.
-Trope mutation and council stay pending. Repeatable ritual stays a locked step and is not a
-registered module. Its card says the live module is not shipped yet. Selecting that button does not
-call a provider and does not fill the card with fixture prose. A deselected live module stays locked
-and makes no provider call. A not-shipped card does not block council review. The obsession graph,
-the drop-off simulator, and the ear test use the same prose floor and rubric as the other live
-modules. For the graph, that includes the lines the board shows besides the bargain text. For the
-drop-off, that includes the minute, the sentence before the drop, the reason, and the replacement.
-For the ear test, that includes the quoted line, the reason, and the spoken rewrite. A minute has to
-appear in the accepted opening. The preceding sentence and the ear-test quoted line have to occur in
-that opening, as a quote, not a paraphrase. The ear test reads only the winner's spoken line, so a
+Trope mutation and council stay pending after an ear-test failure. The repeatable ritual waits on
+an accepted cold open and accepted endings, so it runs in the same wave as trope mutation, after
+cliffhanger futures is accepted. When the obsession graph is accepted, the ritual input copies that
+graph. When it is not, the input has no graph and the prompt says not to invent one. A provider
+failure on the ritual is a failed step and does not invent prose. Council stays pending. Council
+review still waits only on the original four artifacts. A deselected live module stays locked and
+makes no provider call. The obsession graph, the drop-off simulator, the ear test, and the
+repeatable ritual use the same prose floor and rubric as the other live modules. For the graph,
+that includes the lines the board shows besides the bargain text. For the drop-off, that includes
+the minute, the sentence before the drop, the reason, and the replacement. For the ear test, that
+includes the quoted line, the reason, and the spoken rewrite. For the ritual, that includes the
+ritual, the forbidden variation, the escalation, and the repeatable cue. A minute has to appear in
+the accepted opening. The preceding sentence and the ear-test quoted line have to occur in that
+opening, as a quote, not a paraphrase. The ear test reads only the winner's spoken line, so a
 first-minute question is not a quote. An id does not count. If the opening names no minute, the cold
-open itself is the first minute. A rubric miss is a failed artifact. The gate does not call the
-provider a second time.
+open itself is the first minute. A ritual that ignores an accepted graph fails. A rubric miss is a
+failed artifact. The gate does not call the provider a second time.
 
 The route uses a deployment-specific budget for the full Story Studio chain. The SvelteKit Vercel
 adapter is configured with a 300-second function max duration, while the route's xAI transport

@@ -19,6 +19,7 @@ describe('story module registry', () => {
 			'drop-off-simulator',
 			'ear-test',
 			'trope-mutation-lab',
+			'repeatable-ritual',
 			'council-review'
 		]);
 		expect(defaultStoryModuleRegistry.get('cold-open-lab').label).toBe('Cold Open Lab');

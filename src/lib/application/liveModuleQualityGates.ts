@@ -18,6 +18,10 @@ import {
 	earTestOutputSchema
 } from '#lib/story-modules/modules/ear-test/contract.js';
 import {
+	repeatableRitualInputSchema,
+	repeatableRitualOutputSchema
+} from '#lib/story-modules/modules/repeatable-ritual/contract.js';
+import {
 	obsessionGraphInputSchema,
 	obsessionGraphOutputSchema
 } from '#lib/story-modules/modules/obsession-graph/contract.js';
@@ -110,6 +114,13 @@ export const defaultLiveModuleQualityGateRegistry: LiveModuleQualityGateRegistry
 		{
 			buildReview: buildTropeMutationLabQualityReview,
 			qualityGate: evaluateTropeMutationLabQuality
+		}
+	],
+	[
+		'repeatable-ritual',
+		{
+			buildReview: buildRepeatableRitualQualityReview,
+			qualityGate: evaluateRepeatableRitualQuality
 		}
 	],
 	[
@@ -480,6 +491,106 @@ const minuteWordToId: Record<string, string> = {
 
 const minuteMention =
 	/\b(?:minute\s+(\d+|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)|(?:the\s+)?(\d+|one|two|three|four|five|six|seven|eight|nine|ten|first|second|third|fourth|fifth|sixth|seventh|eighth|ninth|tenth)\s+minute)\b/gi;
+
+function buildRepeatableRitualQualityReview(
+	request: LiveModuleQualityReviewRequest
+): ProseQualityReview {
+	const protagonistName = readStringProperty(request.input, 'protagonistName');
+
+	return {
+		moduleId: request.moduleId,
+		...(protagonistName ? { protagonistName } : {}),
+		input: request.input,
+		output: request.output
+	};
+}
+
+export function evaluateRepeatableRitualQuality(review: ProseQualityReview): ProseQualityResult {
+	const parsedOutput = repeatableRitualOutputSchema.safeParse(review.output);
+
+	if (!parsedOutput.success) return evaluateModuleProseQuality(review);
+
+	const output = parsedOutput.data;
+	const floor = evaluateModuleProseQuality(proseReview(review, displayedRitualLines(output)));
+	const rubric = evaluateProseRubric(
+		proseReview(review, displayedRitualLines(output, { includeCue: false }))
+	);
+	const issues = [...floor.issues, ...rubric.issues];
+	const parsedInput = repeatableRitualInputSchema.safeParse(review.input);
+
+	if (!parsedInput.success) {
+		issues.push({
+			code: 'MISSING_SPECIFIC_COST',
+			field: `${review.moduleId}.input`,
+			message:
+				'Repeatable ritual needs the accepted cold open and the accepted endings before it can check the ritual.',
+			severity: 'error'
+		});
+	} else if (
+		parsedInput.data.graph &&
+		!namesGraphPressure(displayedRitualLines(output).join(' '), parsedInput.data.graph)
+	) {
+		issues.push({
+			code: 'MISSING_SPECIFIC_COST',
+			field: `${review.moduleId}.output`,
+			message: 'Repeatable ritual does not use the accepted obsession graph.',
+			severity: 'error'
+		});
+	}
+
+	return {
+		accepted: issues.every((issue) => issue.severity !== 'error'),
+		issues
+	};
+}
+
+function displayedRitualLines(
+	output: {
+		ritual: string;
+		forbiddenVariation: string;
+		escalation: string;
+		variants: { text: string }[];
+	},
+	options: { includeCue?: boolean } = {}
+): string[] {
+	const includeCue = options.includeCue ?? true;
+
+	return [
+		output.ritual,
+		output.forbiddenVariation,
+		output.escalation,
+		...(includeCue ? output.variants.map((variant) => variant.text) : [])
+	]
+		.map((line) => line.trim())
+		.filter((line) => line.length > 0);
+}
+
+function namesGraphPressure(
+	prose: string,
+	graph: {
+		desire: string;
+		cost: string;
+		nodes: { wants: string }[];
+	}
+): boolean {
+	const source = [graph.desire, graph.cost, ...graph.nodes.map((node) => node.wants)];
+	const terms = source
+		.join(' ')
+		.toLowerCase()
+		.split(/[^a-z0-9]+/)
+		.filter((term) => term.length >= 4 && !desireStopWords.has(term));
+	const uniqueTerms = [...new Set(terms)];
+
+	if (uniqueTerms.length === 0) {
+		const lowerProse = prose.toLowerCase();
+		return source.some((phrase) => {
+			const normalized = phrase.trim().toLowerCase();
+			return normalized.length > 0 && lowerProse.includes(normalized);
+		});
+	}
+
+	return uniqueTerms.some((term) => new RegExp(`\\b${escapeRegExp(term)}\\b`, 'i').test(prose));
+}
 
 function buildBingeDebtLedgerQualityReview(
 	request: LiveModuleQualityReviewRequest

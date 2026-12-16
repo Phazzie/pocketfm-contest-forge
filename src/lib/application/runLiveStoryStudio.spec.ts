@@ -35,6 +35,12 @@ import {
 	earTestFixtureOutput,
 	paraphrasedEarTestOutput
 } from '#lib/story-modules/modules/ear-test/fixtures.js';
+import {
+	repeatableRitualFixtureOutput,
+	repeatableRitualGraph,
+	repeatableRitualOutputWithoutGraph
+} from '#lib/story-modules/modules/repeatable-ritual/fixtures.js';
+import type { ObsessionGraphOutput } from '#lib/story-modules/modules/obsession-graph/contract.js';
 import type { BingeDebtLedgerOutput } from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
 import type { CliffhangerFuturesOutput } from '#lib/story-modules/modules/cliffhanger-futures/contract.js';
 import type { CouncilReviewOutput } from '#lib/story-modules/modules/council-review/contract.js';
@@ -75,6 +81,7 @@ describe('run live story studio', () => {
 			providerSuccess(JSON.stringify(earTestFixtureOutput)),
 			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
 			providerSuccess(JSON.stringify(validTropeMutationLabOutput)),
+			providerSuccess(JSON.stringify(repeatableRitualFixtureOutput)),
 			providerSuccess(JSON.stringify(validCouncilReviewOutput))
 		]);
 		const result = await runUseCase(provider);
@@ -117,6 +124,12 @@ describe('run live story studio', () => {
 			).toMatchObject({
 				recommendationId: 'enemy-knows-name'
 			});
+			expect(artifactById(result.data.artifacts, 'repeatable-ritual').status).toBe('accepted');
+			expect(artifactById(result.data.artifacts, 'repeatable-ritual').result?.output).toMatchObject(
+				{
+					ritual: repeatableRitualFixtureOutput.ritual
+				}
+			);
 			expect(artifactById(result.data.artifacts, 'trope-mutation-lab').status).toBe('accepted');
 			expect(
 				artifactById(result.data.artifacts, 'trope-mutation-lab').result?.output
@@ -129,9 +142,9 @@ describe('run live story studio', () => {
 			});
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 8,
+				accepted: 9,
 				failed: 0,
-				locked: 1
+				locked: 0
 			});
 			expect(result.data.contestFreshness).toMatchObject({
 				source: 'curated',
@@ -463,7 +476,8 @@ describe('run live story studio', () => {
 			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
 			providerSuccess(JSON.stringify(earTestFixtureOutput)),
 			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
-			providerFailure('SCHEMA_VALIDATION_FAILED', 'The fake provider returned a weak trope.')
+			providerFailure('SCHEMA_VALIDATION_FAILED', 'The fake provider returned a weak trope.'),
+			providerSuccess(JSON.stringify(repeatableRitualFixtureOutput))
 		]);
 		const result = await runUseCase(provider);
 
@@ -474,44 +488,6 @@ describe('run live story studio', () => {
 			expect(trope.status).toBe('failed');
 			expect(trope.result?.output).toBeUndefined();
 			expect(trope.issues.map((issue) => issue.code)).toContain('SCHEMA_VALIDATION_FAILED');
-			expectNotShippedCards(result.data.artifacts);
-			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 6,
-				failed: 1,
-				locked: 2
-			});
-		}
-		expect(provider.requests.map((request) => request.moduleId)).toEqual([
-			'cold-open-lab',
-			'obsession-graph',
-			'binge-debt-ledger',
-			'drop-off-simulator',
-			'ear-test',
-			'cliffhanger-futures',
-			'trope-mutation-lab'
-		]);
-	});
-
-	it('surfaces council provider failure as a failed artifact without fixture fallback', async () => {
-		const provider = new FakeStoryModuleProvider([
-			providerSuccess(JSON.stringify(validColdOpenOutput)),
-			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
-			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
-			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
-			providerSuccess(JSON.stringify(earTestFixtureOutput)),
-			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
-			providerSuccess(JSON.stringify(validTropeMutationLabOutput)),
-			providerFailure('PROVIDER_TIMEOUT', 'The fake council provider timed out.')
-		]);
-		const result = await runUseCase(provider);
-
-		expect(result.success).toBe(true);
-		if (result.success) {
-			const council = artifactById(result.data.artifacts, 'council-review');
-
-			expect(council.status).toBe('failed');
-			expect(council.result?.output).toBeUndefined();
-			expect(council.issues.map((issue) => issue.code)).toContain('PROVIDER_TIMEOUT');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
 				accepted: 7,
@@ -527,6 +503,47 @@ describe('run live story studio', () => {
 			'ear-test',
 			'cliffhanger-futures',
 			'trope-mutation-lab',
+			'repeatable-ritual'
+		]);
+	});
+
+	it('surfaces council provider failure as a failed artifact without fixture fallback', async () => {
+		const provider = new FakeStoryModuleProvider([
+			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
+			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
+			providerSuccess(JSON.stringify(earTestFixtureOutput)),
+			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
+			providerSuccess(JSON.stringify(validTropeMutationLabOutput)),
+			providerSuccess(JSON.stringify(repeatableRitualFixtureOutput)),
+			providerFailure('PROVIDER_TIMEOUT', 'The fake council provider timed out.')
+		]);
+		const result = await runUseCase(provider);
+
+		expect(result.success).toBe(true);
+		if (result.success) {
+			const council = artifactById(result.data.artifacts, 'council-review');
+
+			expect(council.status).toBe('failed');
+			expect(council.result?.output).toBeUndefined();
+			expect(council.issues.map((issue) => issue.code)).toContain('PROVIDER_TIMEOUT');
+			expectNotShippedCards(result.data.artifacts);
+			expect(result.data.qualitySummary).toMatchObject({
+				accepted: 8,
+				failed: 1,
+				locked: 0
+			});
+		}
+		expect(provider.requests.map((request) => request.moduleId)).toEqual([
+			'cold-open-lab',
+			'obsession-graph',
+			'binge-debt-ledger',
+			'drop-off-simulator',
+			'ear-test',
+			'cliffhanger-futures',
+			'trope-mutation-lab',
+			'repeatable-ritual',
 			'council-review'
 		]);
 	});
@@ -1096,12 +1113,9 @@ describe('run live story studio', () => {
 		expect(advanced.run.steps.find((step) => step.id === 'cliffhanger-futures')?.status).toBe(
 			'accepted'
 		);
-		for (const id of ['trope-mutation-lab', 'council-review'] as const) {
+		for (const id of ['trope-mutation-lab', 'repeatable-ritual', 'council-review'] as const) {
 			expect(advanced.run.steps.find((step) => step.id === id)?.status).toBe('pending');
 		}
-		expect(advanced.run.steps.find((step) => step.id === 'repeatable-ritual')?.status).toBe(
-			'locked'
-		);
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
 			'cold-open-lab',
 			'obsession-graph',
@@ -1112,7 +1126,323 @@ describe('run live story studio', () => {
 		]);
 		expect(provider.requests).toHaveLength(6);
 	});
+
+	it('uses an accepted obsession graph in the repeatable ritual', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(repeatableRitualFixtureOutput))
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		if (!brief) throw new Error('missing brief');
+		const artifact = await new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{ now: () => new Date(requestedAt) }
+		).runSavedStep({
+			artifactId: 'repeatable-ritual',
+			request: defaultForgeRequest,
+			brief,
+			artifacts: [
+				acceptedColdOpen(validColdOpenOutput),
+				acceptedEndings(validCliffhangerFuturesOutput),
+				acceptedGraph(obsessionGraphFixtureOutput)
+			]
+		});
+		const graph = provider.requests[0]?.input.graph;
+
+		expect(artifact.status).toBe('accepted');
+		expect(provider.requests).toHaveLength(1);
+		expect(provider.requests[0]?.moduleId).toBe('repeatable-ritual');
+		expect(provider.requests[0]?.input.opening).toBe(validColdOpenOutput.variants[0]?.text);
+		expect(String(provider.requests[0]?.input.endings)).toContain(
+			validCliffhangerFuturesOutput.candidates[0]?.text
+		);
+		expect(graph).toEqual({
+			desire: repeatableRitualGraph.desire,
+			cost: repeatableRitualGraph.cost,
+			nodes: obsessionGraphFixtureOutput.nodes.map((node) => ({
+				name: node.name,
+				wants: node.wants,
+				punishedFor: node.punishedFor
+			}))
+		});
+	});
+
+	it('runs the repeatable ritual from the cold open and the endings without inventing a graph', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(repeatableRitualOutputWithoutGraph))
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		if (!brief) throw new Error('missing brief');
+		const artifact = await new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{ now: () => new Date(requestedAt) }
+		).runSavedStep({
+			artifactId: 'repeatable-ritual',
+			request: defaultForgeRequest,
+			brief,
+			artifacts: [
+				acceptedColdOpen(validColdOpenOutput),
+				acceptedEndings(validCliffhangerFuturesOutput)
+			]
+		});
+		const input = provider.requests[0]?.input;
+		const serialized = JSON.stringify(input);
+
+		expect(artifact.status).toBe('accepted');
+		expect(provider.requests).toHaveLength(1);
+		expect(input?.opening).toBe(validColdOpenOutput.variants[0]?.text);
+		expect(String(input?.endings)).toContain(validCliffhangerFuturesOutput.candidates[0]?.text);
+		expect(input && 'graph' in input).toBe(false);
+		expect(serialized).not.toContain(repeatableRitualGraph.desire);
+		expect(serialized).not.toContain('"nodes"');
+	});
+
+	it('keeps the repeatable ritual locked and makes no provider call without an accepted cold open', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(repeatableRitualFixtureOutput))
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		if (!brief) throw new Error('missing brief');
+		const artifact = await new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{ now: () => new Date(requestedAt) }
+		).runSavedStep({
+			artifactId: 'repeatable-ritual',
+			request: defaultForgeRequest,
+			brief,
+			artifacts: [acceptedEndings(validCliffhangerFuturesOutput)]
+		});
+
+		expect(artifact).toMatchObject({
+			status: 'locked',
+			summary: 'Repeatable ritual is locked until a cold-open artifact is accepted.'
+		});
+		expect(artifact.result).toBeUndefined();
+		expect(provider.requests).toHaveLength(0);
+	});
+
+	it('keeps the repeatable ritual locked and makes no provider call without accepted endings', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(repeatableRitualFixtureOutput))
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		if (!brief) throw new Error('missing brief');
+		const artifact = await new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{ now: () => new Date(requestedAt) }
+		).runSavedStep({
+			artifactId: 'repeatable-ritual',
+			request: defaultForgeRequest,
+			brief,
+			artifacts: [acceptedColdOpen(validColdOpenOutput), acceptedGraph(obsessionGraphFixtureOutput)]
+		});
+
+		expect(artifact).toMatchObject({
+			status: 'locked',
+			summary: 'Repeatable ritual is locked until an endings artifact is accepted.'
+		});
+		expect(artifact.result).toBeUndefined();
+		expect(provider.requests).toHaveLength(0);
+	});
+
+	it('keeps the repeatable ritual locked when its mechanism is off', async () => {
+		const provider = new FakeStoryModuleProvider(
+			providerSuccess(JSON.stringify(repeatableRitualFixtureOutput))
+		);
+		const research = new InMemoryContestResearchRepository();
+		const brief = research.findById(defaultForgeRequest.contestId);
+		if (!brief) throw new Error('missing brief');
+		const artifact = await new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{ now: () => new Date(requestedAt) }
+		).runSavedStep({
+			artifactId: 'repeatable-ritual',
+			request: {
+				...defaultForgeRequest,
+				selectedMechanisms: defaultForgeRequest.selectedMechanisms.filter(
+					(id) => id !== 'serial-dna'
+				)
+			},
+			brief,
+			artifacts: [
+				acceptedColdOpen(validColdOpenOutput),
+				acceptedEndings(validCliffhangerFuturesOutput),
+				acceptedGraph(obsessionGraphFixtureOutput)
+			]
+		});
+
+		expect(artifact.status).toBe('locked');
+		expect(artifact.summary).toContain('mechanism is not selected');
+		expect(provider.requests).toHaveLength(0);
+	});
+
+	it('turns a repeatable-ritual provider failure into a failed step and leaves the other steps pending', async () => {
+		const provider = new FakeStoryModuleProvider([
+			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
+			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
+			providerSuccess(JSON.stringify(dropOffSimulatorFixtureOutput)),
+			providerSuccess(JSON.stringify(earTestFixtureOutput)),
+			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
+			providerSuccess(JSON.stringify(validTropeMutationLabOutput)),
+			providerFailure('PROVIDER_UNAVAILABLE', 'The repeatable ritual provider failed.')
+		]);
+		const research = new InMemoryContestResearchRepository();
+		const studio = new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{
+				now: () => new Date(requestedAt),
+				nowMs: () => new Date(requestedAt).getTime()
+			}
+		);
+		const quota = new InMemoryAccessQuota();
+		const runs = new InMemoryStoryRun();
+		const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+		const started = await startStoryRun({
+			identity: { status: 'signed-in', userId },
+			clientAddress: undefined,
+			deniedAttemptKey: 'denied',
+			verifyAccessCode: () => undefined,
+			quota: { port: quota },
+			briefs: { port: new InMemoryContestBriefStore() },
+			runs: { port: runs },
+			request: defaultForgeRequest,
+			modelId: 'grok-4.7',
+			provider: 'xai',
+			submissionKey: randomUUID(),
+			now: new Date(requestedAt)
+		});
+		if (!started.ok || !started.exposed) {
+			throw new Error(started.ok ? 'missing stored run' : started.failure.error.message);
+		}
+
+		const advance = () =>
+			advanceStoryRun({
+				runs,
+				runId: started.run.id,
+				userId,
+				presentedToken: started.cookieToken ?? null,
+				budget: { maxRunDurationMs: 285_000, minimumRemainingMs: 70_000 },
+				nowMs: () => new Date(requestedAt).getTime(),
+				runStep: ({ run, stepId, budgetStartedAtMs }) =>
+					studio.runSavedStep({
+						artifactId: stepId,
+						request: run.request,
+						brief: run.brief,
+						artifacts: run.steps.map((step) => step.artifact),
+						budgetStartedAtMs
+					})
+			});
+
+		expect((await advance()).ok).toBe(true);
+		expect((await advance()).ok).toBe(true);
+		expect((await advance()).ok).toBe(true);
+		const advanced = await advance();
+
+		expect(advanced.ok).toBe(true);
+		if (!advanced.ok) return;
+		const ritual = advanced.run.steps.find((step) => step.id === 'repeatable-ritual');
+		expect(ritual?.status).toBe('failed');
+		expect(ritual?.artifact.result?.output).toBeUndefined();
+		expect(ritual?.artifact.summary).not.toContain('erasure debt');
+		expect(advanced.run.steps.find((step) => step.id === 'trope-mutation-lab')?.status).toBe(
+			'accepted'
+		);
+		expect(advanced.run.steps.find((step) => step.id === 'council-review')?.status).toBe('pending');
+		expect(provider.requests.map((request) => request.moduleId)).toEqual([
+			'cold-open-lab',
+			'obsession-graph',
+			'binge-debt-ledger',
+			'drop-off-simulator',
+			'ear-test',
+			'cliffhanger-futures',
+			'trope-mutation-lab',
+			'repeatable-ritual'
+		]);
+		expect(provider.requests).toHaveLength(8);
+	});
 });
+
+function acceptedEndings(output: CliffhangerFuturesOutput): StoryStudioArtifact {
+	return {
+		id: 'cliffhanger-futures',
+		label: 'Cliffhanger futures',
+		status: 'accepted',
+		summary: 'Accepted endings.',
+		issues: [],
+		availability: 'live',
+		result: {
+			moduleId: 'cliffhanger-futures',
+			label: 'Cliffhanger Futures',
+			category: 'retention',
+			status: 'success',
+			summary: 'Accepted endings.',
+			issues: [],
+			provenance: {
+				moduleId: 'cliffhanger-futures',
+				moduleVersion: '1.0.0',
+				promptVersion: 'cliffhanger-futures.v1',
+				provider: 'xai',
+				model: 'fake-grok-4.20',
+				mode: 'live',
+				latencyMs: 1,
+				sourceContestBriefId: 'medieval-fantasy',
+				sourceContestBriefVersion: 'seed-2026-05-29',
+				generatedAt
+			},
+			trackingEvents: [],
+			output
+		}
+	};
+}
+
+function acceptedGraph(output: ObsessionGraphOutput): StoryStudioArtifact {
+	return {
+		id: 'obsession-graph',
+		label: 'Obsession graph',
+		status: 'accepted',
+		summary: 'Accepted obsession graph.',
+		issues: [],
+		availability: 'live',
+		result: {
+			moduleId: 'obsession-graph',
+			label: 'Obsession Graph',
+			category: 'retention',
+			status: 'success',
+			summary: 'Accepted obsession graph.',
+			issues: [],
+			provenance: {
+				moduleId: 'obsession-graph',
+				moduleVersion: '1.0.0',
+				promptVersion: 'obsession-graph.v1',
+				provider: 'xai',
+				model: 'fake-grok-4.20',
+				mode: 'live',
+				latencyMs: 1,
+				sourceContestBriefId: 'medieval-fantasy',
+				sourceContestBriefVersion: 'seed-2026-05-29',
+				generatedAt
+			},
+			trackingEvents: [],
+			output
+		}
+	};
+}
 
 function acceptedColdOpen(output: ColdOpenLabOutput): StoryStudioArtifact {
 	return {

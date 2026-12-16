@@ -85,7 +85,7 @@ export const storyStudioRunPlan: readonly StoryStudioRunPlanStep[] = [
 		wave: 4,
 		dependsOn: ['cold-open-lab', 'cliffhanger-futures'],
 		usesWhenAccepted: ['obsession-graph'],
-		availability: 'not-shipped'
+		availability: 'live'
 	},
 	{
 		id: 'council-review',

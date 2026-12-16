@@ -43,8 +43,10 @@ through `LiveModuleExecutor` in the order declared by `src/lib/core/domain/story
 The obsession graph is one of those live modules. It needs the seed and the pinned brief, and it
 does not read a cold open. The drop-off simulator is also live. It runs only after an accepted cold
 open and names a minute that appears in that opening. The ear test is live on the same dependency.
-It quotes a spoken line from that opening. The plan also places one unshipped step beside the chain:
-repeatable ritual. That step returns a locked card and does not call a provider. The use case returns
+It quotes a spoken line from that opening. The repeatable ritual is live beside trope mutation. It
+runs from an accepted cold open and accepted endings, and it uses an accepted obsession graph when
+one exists. It does not invent a graph, and it does not call a provider when the cold open or the
+endings are missing. Council review does not wait on it. The use case returns
 a `StoryStudioResponse` with accepted, failed, rejected,
 or locked artifacts. The Svelte page submits to `runLiveStudio`. The route asks `IdentityPort` who is signed in.
 `src/lib/adapters/auth/supabaseAuthGateway.ts` is the only module that imports Supabase Auth. When

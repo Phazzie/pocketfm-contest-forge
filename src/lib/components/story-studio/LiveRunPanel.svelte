@@ -9,6 +9,7 @@
 	import ColdOpenBoard from './ColdOpenBoard.svelte';
 	import DropOffBoard from './DropOffBoard.svelte';
 	import EarTestBoard from './EarTestBoard.svelte';
+	import RepeatableRitualBoard from './RepeatableRitualBoard.svelte';
 	import ObsessionGraphBoard from './ObsessionGraphBoard.svelte';
 	import DebtLedger from './DebtLedger.svelte';
 	import CliffhangerBoard from './CliffhangerBoard.svelte';
@@ -182,6 +183,8 @@
 								<DropOffBoard {artifact} />
 							{:else if artifact.id === 'ear-test'}
 								<EarTestBoard {artifact} />
+							{:else if artifact.id === 'repeatable-ritual'}
+								<RepeatableRitualBoard {artifact} />
 							{:else if artifact.id === 'binge-debt-ledger'}
 								<DebtLedger {artifact} />
 							{:else if artifact.id === 'cliffhanger-futures'}
