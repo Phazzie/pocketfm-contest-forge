@@ -8,6 +8,7 @@ import type {
 } from '#lib/core/contracts/contestBriefStoreContract.js';
 import {
 	contestBriefPrizeFromSource,
+	contestBriefRulesFromSource,
 	contestBriefStaleAfter,
 	parseFiledContestDate,
 	parseFiledContestUrl
@@ -44,15 +45,16 @@ export async function fileOfficialContestText(input: {
 
 	const now = input.now ?? new Date();
 	const versionId = filingVersionId(input.lane, input.filedOn.trim(), url, officialText);
+	const rules = contestBriefRulesFromSource(officialText, current.brief);
 	const brief: ContestBrief = {
 		id: current.brief.id,
 		versionId,
 		contestName: current.brief.contestName,
-		formatSignal: current.brief.formatSignal,
+		formatSignal: rules.formatSignal,
 		prizeSignal: contestBriefPrizeFromSource(officialText, current.brief.prizeSignal),
-		promptPressure: current.brief.promptPressure,
-		mandatoryElements: [...current.brief.mandatoryElements],
-		judgingSignals: [...current.brief.judgingSignals],
+		promptPressure: rules.promptPressure,
+		mandatoryElements: rules.mandatoryElements,
+		judgingSignals: rules.judgingSignals,
 		evidence: [
 			{
 				sourceName: 'Filed official text',
@@ -65,7 +67,8 @@ export async function fileOfficialContestText(input: {
 			source: 'filing',
 			retrievedAt,
 			staleAfter: contestBriefStaleAfter(retrievedAt),
-			warning: 'Filed official text from the supplied URL. This version is not a live fetch.'
+			warning:
+				'Filed official text from the supplied URL. This version is not a live fetch. Rules that do not appear in the filed text are not treated as current.'
 		},
 		acquisition: 'filing'
 	};

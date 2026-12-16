@@ -44,6 +44,11 @@ It is not a live fetch. The next run pins the current version.
 - 2026-12-15: The route does not gain a filing form in this slice. The use cases take the brief
   port. Only the Postgres adapter contains SQL. Tests use the in-memory double and do not open a
   network connection.
+- 2026-12-15: A new version is deactivated and activated inside one transaction. A unique-index
+  failure rolls back and is not reported as saved. Filed or fetched text replaces inherited rules
+  the source does not contain, and that text is what the model receives. A later fetch of the same
+  page stores a new snapshot with a new retrieved time. A blank refresh URL is rejected before
+  insert, and an unreadable attempt row does not hide the rest of the lane.
 
 ## Outcomes & Retrospective
 

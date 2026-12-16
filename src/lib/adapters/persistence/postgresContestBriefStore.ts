@@ -113,13 +113,20 @@ ON CONFLICT (lane, version_id) DO NOTHING
 RETURNING version_id
 `.trim();
 
-// One statement leaves exactly one current row. The partial unique index is
-// checked after the statement, so the previous current row can turn false in
-// the same update that marks the new row true.
+// The partial unique index is checked as each row changes. Clear the current
+// row before marking the new one, inside one transaction, so both updates
+// never leave two current rows.
+export const deactivateContestBriefLaneStatement = `
+UPDATE contest_brief_versions
+SET is_current = false
+WHERE lane = $1 AND is_current
+`.trim();
+
 export const activateContestBriefVersionStatement = `
 UPDATE contest_brief_versions
-SET is_current = (version_id = $2)
-WHERE lane = $1
+SET is_current = true
+WHERE lane = $1 AND version_id = $2
+RETURNING version_id
 `.trim();
 
 export const insertContestBriefRefreshAttemptStatement = `
@@ -232,6 +239,8 @@ export class PostgresContestBriefStore implements ContestBriefStorePort {
 	async recordRefreshAttempt(
 		attempt: ContestBriefRefreshAttempt
 	): Promise<ContestBriefRecordAttemptResult> {
+		if (!attempt.url.trim()) return { status: 'unavailable', reason: 'store-unreachable' };
+
 		try {
 			return await this.queryThroughSchema(() => this.writeAttempt(attempt));
 		} catch (error) {
@@ -344,28 +353,50 @@ export class PostgresContestBriefStore implements ContestBriefStorePort {
 	}
 
 	private async writeVersion(brief: ContestBrief): Promise<ContestBriefSaveVersionResult> {
-		const inserted = await this.client.query(insertContestBriefVersionStatement, [
-			brief.id,
-			brief.versionId,
-			JSON.stringify(brief),
-			JSON.stringify(brief.evidence),
-			brief.freshness.retrievedAt,
-			brief.freshness.staleAfter
-		]);
-		if (inserted.rows.length === 0) {
+		const transaction = this.client.transaction;
+		if (!transaction) {
+			return unreachable(new Error('Contest brief activation requires a transaction.'));
+		}
+
+		let inserted: boolean;
+		try {
+			inserted = await transaction(async (query) => {
+				const result = await query(insertContestBriefVersionStatement, [
+					brief.id,
+					brief.versionId,
+					JSON.stringify(brief),
+					JSON.stringify(brief.evidence),
+					brief.freshness.retrievedAt,
+					brief.freshness.staleAfter
+				]);
+				if (result.rows.length === 0) return false;
+
+				await query(deactivateContestBriefLaneStatement, [brief.id]);
+				const activated = await query(activateContestBriefVersionStatement, [
+					brief.id,
+					brief.versionId
+				]);
+				if (activated.rows.length !== 1) {
+					throw new Error('Contest brief version activation did not mark the new version current.');
+				}
+				return true;
+			});
+		} catch (error) {
+			if (isUndefinedTable(error)) throw error;
+			return unreachable(error);
+		}
+
+		if (!inserted) {
 			const current = await this.selectCurrent(brief.id);
 			if (!current) return unreachable(new Error('Current contest brief disappeared during save.'));
 			return { status: 'unchanged', brief: current.brief };
 		}
 
-		try {
-			await this.client.query(activateContestBriefVersionStatement, [brief.id, brief.versionId]);
-		} catch (error) {
-			if (!isUniqueViolation(error)) throw error;
-		}
-
 		const stored = await this.selectVersion(brief.id, brief.versionId);
-		if (!stored) return unreachable(new Error('Saved contest brief version is missing.'));
+		const current = await this.selectCurrent(brief.id);
+		if (!stored || !current || current.versionId !== brief.versionId) {
+			return unreachable(new Error('Saved contest brief version is not the current version.'));
+		}
 		return { status: 'saved', brief: stored.brief };
 	}
 
@@ -398,9 +429,7 @@ export class PostgresContestBriefStore implements ContestBriefStorePort {
 		const attempts: ContestBriefRefreshAttempt[] = [];
 		for (const row of result.rows) {
 			const attempt = attemptFromRow(row);
-			if (!attempt || attempt.lane !== lane) {
-				throw new Error('Stored contest brief refresh attempt did not match the contract.');
-			}
+			if (!attempt || attempt.lane !== lane) continue;
 			attempts.push(attempt);
 		}
 		return { status: 'recorded', attempts };
@@ -438,10 +467,19 @@ export function postgresContestBriefStoreFromEnv(
 		if (existing) return { port: existing };
 
 		const sql = postgres(trimmed, postgresAccessQuotaClientOptions(trimmed));
+		const query = async (statement: string, parameters: readonly unknown[]) => {
+			const rows = await sql.unsafe(statement, bindableParameters(parameters));
+			return { rows };
+		};
 		const port = new PostgresContestBriefStore({
-			async query(statement, parameters) {
-				const rows = await sql.unsafe(statement, bindableParameters(parameters));
-				return { rows };
+			query,
+			async transaction(run) {
+				return sql.begin(async (tx) =>
+					run(async (statement, parameters) => {
+						const rows = await tx.unsafe(statement, bindableParameters(parameters));
+						return { rows };
+					})
+				);
 			}
 		});
 		portsByUrl.set(trimmed, port);

@@ -13,7 +13,10 @@ import {
 	contestBriefModelFields,
 	contestBriefModelInstruction
 } from '#lib/core/domain/contestBriefModelInput.js';
-import { contestBriefUnstatedPrize } from '#lib/core/domain/contestBriefRefresh.js';
+import {
+	contestBriefStaleAfter,
+	contestBriefUnstatedPrize
+} from '#lib/core/domain/contestBriefRefresh.js';
 import { contestBriefs, contestBriefSeedVersionId } from '#lib/core/domain/contestResearch.js';
 
 const now = new Date('2026-12-15T15:00:00.000Z');
@@ -149,6 +152,11 @@ describe('refresh contest brief', () => {
 		expect(refreshed.brief.prizeSignal).toBe(contestBriefUnstatedPrize);
 		expect(refreshed.brief.prizeSignal).not.toMatch(/10,000|USD|\$/);
 		expect(refreshed.modelFields.freshness.instruction).toBe(contestBriefModelInstruction);
+		expect(refreshed.modelFields.applicableRules.promptPressure).toBe(claimedSentence);
+		expect(refreshed.modelFields.applicableRules.mandatoryElements).toContain(claimedSentence);
+		expect(refreshed.modelFields.applicableRules.mandatoryElements).not.toContain(
+			'kingdom-scale stakes'
+		);
 		expect(refreshed.modelFields.sourceConfidence).toEqual([
 			{ sourceName: 'Pocket FM official page', confidence: 'direct' }
 		]);
@@ -175,13 +183,111 @@ describe('refresh contest brief', () => {
 		expect(second.studio.brief.versionId).not.toBe(contestBriefSeedVersionId);
 		expect(first.run.pinnedBriefVersionId).toBe(contestBriefSeedVersionId);
 	});
+
+	it('records a fresh snapshot when the same page is fetched again and leaves the pinned run unchanged', async () => {
+		const store = new InMemoryContestBriefStore();
+		const runs = new InMemoryStoryRun();
+		const quota = new InMemoryAccessQuota();
+		const firstNow = new Date('2026-12-15T15:00:00.000Z');
+		const secondNow = new Date('2026-12-23T15:00:00.000Z');
+		const body = `House rules. ${claimedSentence} Send the audio file.`;
+
+		const firstFetch = await refreshContestBrief({
+			store,
+			lane,
+			url: officialUrl,
+			sentence: claimedSentence,
+			fetchPage: async () => ({ status: 'fetched', body }),
+			now: firstNow
+		});
+		if (firstFetch.status !== 'version-added') throw new Error('Expected the first fetch to save.');
+		const started = await startRun(store, runs, quota, 'submission-revalidated', firstNow);
+
+		const secondFetch = await refreshContestBrief({
+			store,
+			lane,
+			url: officialUrl,
+			sentence: claimedSentence,
+			fetchPage: async () => ({ status: 'fetched', body }),
+			now: secondNow
+		});
+
+		expect(secondFetch.status).toBe('version-added');
+		if (secondFetch.status !== 'version-added') return;
+		expect(secondFetch.brief.versionId).not.toBe(firstFetch.brief.versionId);
+		expect(secondFetch.brief.freshness.retrievedAt).toBe(secondNow.toISOString());
+		expect(secondFetch.brief.freshness.staleAfter).toBe(
+			contestBriefStaleAfter(secondNow.toISOString())
+		);
+		expect(secondFetch.modelFields.freshness.status).toBe('fresh');
+		expect(secondFetch.attempt.outcome).toBe('version');
+
+		const reopened = await readSavedStoryRun(runs, {
+			runId: started.run.id,
+			userId,
+			presentedToken: null
+		});
+		expect(reopened.status).toBe('stored');
+		if (reopened.status !== 'stored') return;
+		expect(reopened.run.pinnedBriefVersionId).toBe(firstFetch.brief.versionId);
+		expect(reopened.run.brief.freshness.retrievedAt).toBe(firstNow.toISOString());
+		expect(reopened.run.brief.freshness.staleAfter).toBe(
+			contestBriefStaleAfter(firstNow.toISOString())
+		);
+
+		const next = await startRun(store, runs, quota, 'submission-after-revalidation', secondNow);
+		expect(next.run.pinnedBriefVersionId).toBe(secondFetch.brief.versionId);
+		expect(next.run.brief.freshness.retrievedAt).toBe(secondNow.toISOString());
+		expect(started.run.pinnedBriefVersionId).toBe(firstFetch.brief.versionId);
+	});
+
+	it('rejects a blank url before writing a refresh attempt', async () => {
+		const store = new InMemoryContestBriefStore();
+
+		await expect(
+			refreshContestBrief({
+				store,
+				lane,
+				url: '   ',
+				sentence: claimedSentence,
+				fetchPage: async () => {
+					throw new Error('blank url must not be fetched');
+				},
+				now
+			})
+		).resolves.toEqual({ status: 'invalid' });
+
+		await expect(store.readCurrent(lane)).resolves.toMatchObject({
+			status: 'current',
+			brief: { versionId: contestBriefSeedVersionId }
+		});
+		await expect(store.readRefreshAttempts(lane)).resolves.toEqual({
+			status: 'recorded',
+			attempts: []
+		});
+
+		const failed = await refreshContestBrief({
+			store,
+			lane,
+			url: officialUrl,
+			sentence: claimedSentence,
+			fetchPage: async () => ({ status: 'failed', reason: 'timeout' }),
+			now
+		});
+		expect(failed.status).toBe('kept');
+		await expect(store.readRefreshAttempts(lane)).resolves.toMatchObject({
+			status: 'recorded',
+			attempts: [{ outcome: 'failed', url: officialUrl }]
+		});
+	});
 });
 
 async function startRun(
 	store: InMemoryContestBriefStore,
 	runs: InMemoryStoryRun,
 	quota: InMemoryAccessQuota,
-	submissionKey: string
+	submissionKey: string,
+	requestedAt = now
 ) {
 	const identity: IdentitySession = { status: 'signed-in', userId };
 	const started = await startStoryRun({
@@ -196,7 +302,7 @@ async function startRun(
 		modelId: 'grok-4.7',
 		provider: 'xai',
 		submissionKey,
-		now
+		now: requestedAt
 	});
 	if (!started.ok || !started.exposed) throw new Error('Expected a stored story run.');
 	return started;

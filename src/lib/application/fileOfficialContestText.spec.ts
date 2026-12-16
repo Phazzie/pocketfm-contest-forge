@@ -10,7 +10,10 @@ import { readSavedStoryRun, startStoryRun } from '#lib/application/startStoryRun
 import { toStoryStudioRun } from '#lib/core/contracts/storyRunContract.js';
 import type { IdentitySession } from '#lib/core/contracts/identityContract.js';
 import { contestBriefModelInstruction } from '#lib/core/domain/contestBriefModelInput.js';
-import { contestBriefUnstatedPrize } from '#lib/core/domain/contestBriefRefresh.js';
+import {
+	contestBriefUnstatedJudging,
+	contestBriefUnstatedPrize
+} from '#lib/core/domain/contestBriefRefresh.js';
 import { contestBriefSeedVersionId } from '#lib/core/domain/contestResearch.js';
 
 const now = new Date('2026-12-15T15:00:00.000Z');
@@ -53,6 +56,14 @@ describe('file official contest text', () => {
 		expect(filed.brief.freshness.staleAfter).toBe('2026-12-08T00:00:00.000Z');
 		expect(filed.brief.prizeSignal).toBe(contestBriefUnstatedPrize);
 		expect(filed.brief.prizeSignal).not.toMatch(/\$|USD|INR|10,000/);
+		expect(filed.modelFields.applicableRules.promptPressure).toBe(officialText);
+		expect(filed.modelFields.applicableRules.formatSignal).toBe(officialText);
+		expect(filed.modelFields.applicableRules.mandatoryElements).toContain(officialText);
+		expect(filed.modelFields.applicableRules.mandatoryElements).not.toContain(
+			'kingdom-scale stakes'
+		);
+		expect(filed.modelFields.applicableRules.judgingSignals).toEqual([contestBriefUnstatedJudging]);
+		expect(filed.brief.promptPressure).not.toMatch(/premise must sound instantly medieval/);
 		expect(filed.modelFields.freshness.source).toBe('filing');
 		expect(filed.modelFields.freshness.instruction).toBe(contestBriefModelInstruction);
 		expect(filed.modelFields.contestBriefVersionId).toBe(filed.brief.versionId);

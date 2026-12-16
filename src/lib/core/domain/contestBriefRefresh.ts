@@ -11,6 +11,8 @@ const officialContestBriefHosts = new Set([
 const contestBriefFreshnessWindowMs = 7 * 24 * 60 * 60 * 1000;
 
 export const contestBriefUnstatedPrize = 'The source text did not state a prize.';
+export const contestBriefUnstatedFormat = 'The source text did not state a format.';
+export const contestBriefUnstatedJudging = 'The source text did not state judging signals.';
 
 export function parseOfficialContestBriefUrl(value: string): string | undefined {
 	const url = httpsUrl(value);
@@ -67,6 +69,40 @@ export function contestBriefPrizeFromSource(sourceText: string, previousPrize: s
 
 	const quoted = sentence.trim();
 	return quoted.length <= 280 ? quoted : contestBriefUnstatedPrize;
+}
+
+export function contestBriefRulesFromSource(
+	sourceText: string,
+	previous: {
+		formatSignal: string;
+		mandatoryElements: readonly string[];
+		judgingSignals: readonly string[];
+	}
+): {
+	formatSignal: string;
+	promptPressure: string;
+	mandatoryElements: string[];
+	judgingSignals: string[];
+} {
+	const text = normalizeContestText(sourceText);
+	const quoted = (value: string) => {
+		const trimmed = value.trim();
+		return trimmed.length > 0 && text.includes(trimmed);
+	};
+	const mandatoryElements = previous.mandatoryElements.filter(quoted);
+	if (text && !mandatoryElements.includes(text)) mandatoryElements.unshift(text);
+	const judgingSignals = previous.judgingSignals.filter(quoted);
+
+	return {
+		formatSignal: quoted(previous.formatSignal)
+			? previous.formatSignal
+			: text.length > 0 && text.length <= 280
+				? text
+				: contestBriefUnstatedFormat,
+		promptPressure: text,
+		mandatoryElements: mandatoryElements.length > 0 ? mandatoryElements : [text],
+		judgingSignals: judgingSignals.length > 0 ? judgingSignals : [contestBriefUnstatedJudging]
+	};
 }
 
 export function contestBriefStaleAfter(retrievedAt: string): string {

@@ -9,6 +9,7 @@ import type {
 } from '#lib/core/contracts/contestBriefStoreContract.js';
 import {
 	contestBriefPrizeFromSource,
+	contestBriefRulesFromSource,
 	contestBriefStaleAfter,
 	contestPageContainsSentence,
 	parseOfficialContestBriefUrl
@@ -34,6 +35,7 @@ export type RefreshContestBriefResult =
 			modelFields: ContestBriefModelFields;
 	  }
 	| { status: 'missing' }
+	| { status: 'invalid' }
 	| { status: 'unavailable'; reason: ContestBriefStoreFailureReason };
 
 export async function refreshContestBrief(input: {
@@ -49,10 +51,13 @@ export async function refreshContestBrief(input: {
 	if (current.status === 'unavailable') return { status: 'unavailable', reason: current.reason };
 	if (current.status === 'missing') return { status: 'missing' };
 
-	const officialUrl = parseOfficialContestBriefUrl(input.url);
+	const trimmedUrl = input.url.trim();
+	if (!trimmedUrl) return { status: 'invalid' };
+
+	const officialUrl = parseOfficialContestBriefUrl(trimmedUrl);
 	if (!officialUrl) {
 		return keep(input.store, current.brief, now, {
-			url: input.url.trim(),
+			url: trimmedUrl,
 			outcome: 'rejected',
 			bodyHash: null,
 			detail: 'url-not-allowlisted'
@@ -88,16 +93,17 @@ export async function refreshContestBrief(input: {
 
 	const retrievedAt = now.toISOString();
 	const sentence = input.sentence.replace(/\s+/g, ' ').trim();
-	const versionId = fetchVersionId(input.lane, officialUrl, sentence, bodyHash);
+	const versionId = fetchVersionId(input.lane, officialUrl, sentence, bodyHash, retrievedAt);
+	const rules = contestBriefRulesFromSource(sentence, current.brief);
 	const next: ContestBrief = {
 		id: current.brief.id,
 		versionId,
 		contestName: current.brief.contestName,
-		formatSignal: current.brief.formatSignal,
+		formatSignal: rules.formatSignal,
 		prizeSignal: contestBriefPrizeFromSource(sentence, current.brief.prizeSignal),
-		promptPressure: current.brief.promptPressure,
-		mandatoryElements: [...current.brief.mandatoryElements],
-		judgingSignals: [...current.brief.judgingSignals],
+		promptPressure: rules.promptPressure,
+		mandatoryElements: rules.mandatoryElements,
+		judgingSignals: rules.judgingSignals,
 		evidence: [
 			{
 				sourceName: 'Pocket FM official page',
@@ -111,7 +117,7 @@ export async function refreshContestBrief(input: {
 			retrievedAt,
 			staleAfter: contestBriefStaleAfter(retrievedAt),
 			warning:
-				'Quoted text fetched from an official Pocket FM page. A deadline or a prize is included only when that page states it.'
+				'Quoted text fetched from an official Pocket FM page. Rules that do not appear in that quote are not treated as current.'
 		},
 		acquisition: 'live-fetch'
 	};
@@ -175,6 +181,8 @@ async function record(
 	| { status: 'recorded'; attempt: ContestBriefRefreshAttempt }
 	| { status: 'unavailable'; reason: ContestBriefStoreFailureReason }
 > {
+	if (!attempt.url.trim()) return { status: 'unavailable', reason: 'store-unreachable' };
+
 	const attemptId = createHash('sha256')
 		.update(
 			[
@@ -197,10 +205,11 @@ function fetchVersionId(
 	lane: ContestGenre,
 	url: string,
 	sentence: string,
-	bodyHash: string
+	bodyHash: string,
+	retrievedAt: string
 ): string {
 	const hash = createHash('sha256')
-		.update([lane, url, sentence, bodyHash].join('\n'), 'utf8')
+		.update([lane, url, sentence, bodyHash, retrievedAt].join('\n'), 'utf8')
 		.digest('hex')
 		.slice(0, 12);
 	return `fetch-${hash}`;

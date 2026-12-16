@@ -78,6 +78,8 @@ export class InMemoryContestBriefStore implements ContestBriefStorePort {
 	async recordRefreshAttempt(
 		attempt: ContestBriefRefreshAttempt
 	): Promise<ContestBriefRecordAttemptResult> {
+		if (!attempt.url.trim()) return { status: 'unavailable', reason: 'store-unreachable' };
+
 		const stored = structuredClone(attempt);
 		const existing = this.attempts.find((item) => item.attemptId === stored.attemptId);
 		if (existing) return { status: 'recorded', attempt: existing };
