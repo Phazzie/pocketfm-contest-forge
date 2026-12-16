@@ -6,6 +6,8 @@ import { InMemoryAccessQuota } from '#lib/adapters/persistence/inMemoryAccessQuo
 import { InMemoryContestBriefStore } from '#lib/adapters/persistence/inMemoryContestBriefStore.js';
 import { InMemoryStoryRun } from '#lib/adapters/persistence/inMemoryStoryRun.js';
 import { defaultForgeRequest } from '#lib/application/defaultForgeRequest.js';
+import { storyRunHasReadyStep } from '#lib/core/contracts/storyRunContract.js';
+import { storyStudioRunPlan } from '#lib/core/domain/storyStudioRunPlan.js';
 import type { ForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
 import type { IdentitySession } from '#lib/core/contracts/identityContract.js';
 import type { AccessQuotaConsumeRequest } from '#lib/core/contracts/accessQuotaContract.js';
@@ -14,12 +16,13 @@ import {
 	deleteSavedStoryRun,
 	listOwnedStoryRuns,
 	presentStoryRunLibrary,
-	parseStoryRunCredentials,
+	parseStoryRunCurrent,
 	readSavedStoryRun,
 	startStoryRun,
 	storyRunCookieOptions,
-	storyRunCredentialCookie,
-	storyRunDeleteOutcome
+	storyRunCurrentCookieValue,
+	storyRunDeleteOutcome,
+	storyRunLibraryForViewer
 } from './startStoryRun';
 
 const now = new Date('2026-12-15T15:00:00.000Z');
@@ -227,13 +230,69 @@ describe('start story run', () => {
 		expect(visible.status).toBe('stored');
 	});
 
-	it('keeps an earlier anonymous credential when a second run is saved', () => {
-		const first = storyRunCredentialCookie(undefined, undefined, 'run-a', 'token-a');
-		const both = storyRunCredentialCookie(first, undefined, 'run-b', 'token-b');
-		expect(parseStoryRunCredentials(both)).toEqual([
-			{ runId: 'run-a', token: 'token-a' },
-			{ runId: 'run-b', token: 'token-b' }
+	it('shows a signed-in owner only their runs and does not list a library from a cookie alone', async () => {
+		const quota = new InMemoryAccessQuota();
+		const runs = new InMemoryStoryRun();
+		const owned = await startStoryRun(baseInput({ quota, runs, identity: signedIn(userId) }));
+		const other = await startStoryRun(
+			baseInput({
+				quota,
+				runs,
+				identity: signedIn(otherUserId),
+				submissionKey: 'other-submission'
+			})
+		);
+		if (!owned.ok || !owned.exposed || !other.ok || !other.exposed) throw new Error('start failed');
+
+		const ownerList = await listOwnedStoryRuns({ port: runs }, userId);
+		const cookieOnly = await listOwnedStoryRuns({ port: runs }, null);
+		expect(storyRunLibraryForViewer(userId, ownerList).map((run) => run.id)).toEqual([
+			owned.run.id
 		]);
+		expect(
+			storyRunLibraryForViewer(
+				otherUserId,
+				await listOwnedStoryRuns({ port: runs }, otherUserId)
+			).map((run) => run.id)
+		).toEqual([other.run.id]);
+		expect(storyRunLibraryForViewer(null, ownerList)).toEqual([]);
+		expect(cookieOnly).toEqual({ status: 'listed', runs: [] });
+		expect(storyRunLibraryForViewer(null, cookieOnly)).toEqual([]);
+	});
+
+	it('continues the current run after refresh without adding a second run to a library', async () => {
+		const quota = new InMemoryAccessQuota();
+		const runs = new InMemoryStoryRun();
+		const first = await startStoryRun(
+			baseInput({
+				quota,
+				runs,
+				identity: { status: 'unconfigured' },
+				clientAddress: '203.0.113.8',
+				submissionKey: 'current-run'
+			})
+		);
+		if (!first.ok || !first.exposed || !first.cookieToken) throw new Error('start failed');
+		const currentCookie = storyRunCurrentCookieValue(first.runId, first.cookieToken);
+		const replaced = storyRunCurrentCookieValue('run-b', 'token-b');
+		expect(parseStoryRunCurrent(`${currentCookie},${replaced}`)).toEqual({
+			runId: 'run-b',
+			token: 'token-b'
+		});
+		expect(parseStoryRunCurrent(currentCookie)).toEqual({
+			runId: first.runId,
+			token: first.cookieToken
+		});
+
+		const refreshed = await readSavedStoryRun(runs, {
+			runId: first.runId,
+			userId: null,
+			presentedToken: first.cookieToken
+		});
+		expect(refreshed.status).toBe('stored');
+		if (refreshed.status !== 'stored') return;
+		expect(storyRunHasReadyStep(refreshed.run, storyStudioRunPlan)).toBe(true);
+		expect(storyRunLibraryForViewer(null, { status: 'listed', runs: [] })).toEqual([]);
 	});
 
 	it('reports a delete store failure instead of a missing run', () => {

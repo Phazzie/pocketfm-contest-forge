@@ -180,7 +180,7 @@
 			{#if data.libraryStatus === 'unavailable' && data.libraryMessage}
 				<p class="run-alert" role="alert">{data.libraryMessage}</p>
 			{/if}
-			{#if data.savedRuns.length > 0}
+			{#if data.identity.status === 'signed-in' && data.savedRuns.length > 0}
 				<nav class="saved-runs" aria-label="Saved runs">
 					<h2>Saved runs</h2>
 					<ul>

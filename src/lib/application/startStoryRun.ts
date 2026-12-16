@@ -74,54 +74,40 @@ export interface StoryRunCredential {
 	token: string;
 }
 
-export const storyRunCookieLimit = 20;
+export function storyRunCurrentCookieValue(runId: string, token: string): string {
+	return `${runId}.${token}`;
+}
 
-export function parseStoryRunCredentials(
+export function parseStoryRunCurrent(
 	runCookie: string | undefined,
 	tokenCookie?: string
-): StoryRunCredential[] {
-	if (!runCookie?.trim()) return [];
+): StoryRunCredential | undefined {
+	if (!runCookie?.trim()) return undefined;
 	if (!runCookie.includes('.')) {
-		if (!tokenCookie?.trim()) return [];
-		return [{ runId: runCookie.trim(), token: tokenCookie.trim() }];
+		if (!tokenCookie?.trim()) return undefined;
+		return { runId: runCookie.trim(), token: tokenCookie.trim() };
 	}
 
-	return runCookie.split(',').flatMap((entry) => {
-		const trimmed = entry.trim();
-		const dot = trimmed.indexOf('.');
-		if (dot <= 0) return [];
-		const runId = trimmed.slice(0, dot);
-		const token = trimmed.slice(dot + 1);
-		if (!runId || !token) return [];
-		return [{ runId, token }];
-	});
+	const entry = runCookie
+		.split(',')
+		.map((part) => part.trim())
+		.filter(Boolean)
+		.at(-1);
+	if (!entry) return undefined;
+	const dot = entry.indexOf('.');
+	if (dot <= 0) return undefined;
+	const runId = entry.slice(0, dot);
+	const token = entry.slice(dot + 1);
+	if (!runId || !token) return undefined;
+	return { runId, token };
 }
 
-export function storyRunCredentialCookie(
-	existing: string | undefined,
-	tokenCookie: string | undefined,
-	runId: string,
-	token: string
-): string {
-	const credentials = parseStoryRunCredentials(existing, tokenCookie).filter(
-		(credential) => credential.runId !== runId
-	);
-	credentials.push({ runId, token });
-	return credentials
-		.slice(-storyRunCookieLimit)
-		.map((credential) => `${credential.runId}.${credential.token}`)
-		.join(',');
-}
-
-export function storyRunCredentialCookieWithout(
-	existing: string | undefined,
-	tokenCookie: string | undefined,
-	runId: string
-): string {
-	return parseStoryRunCredentials(existing, tokenCookie)
-		.filter((credential) => credential.runId !== runId)
-		.map((credential) => `${credential.runId}.${credential.token}`)
-		.join(',');
+export function storyRunLibraryForViewer(
+	userId: string | null,
+	listed: StoryRunListResult
+): StoryRunSummary[] {
+	if (!userId || listed.status !== 'listed') return [];
+	return listed.runs;
 }
 
 export type StartStoryRunResult =

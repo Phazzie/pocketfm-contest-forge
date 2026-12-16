@@ -16,14 +16,14 @@ import {
 	deleteSavedStoryRun,
 	listOwnedStoryRuns,
 	presentStoryRunLibrary,
-	parseStoryRunCredentials,
+	parseStoryRunCurrent,
 	readSavedStoryRun,
 	startStoryRun,
 	storyRunCookieName,
 	storyRunCookieOptions,
-	storyRunCredentialCookie,
-	storyRunCredentialCookieWithout,
+	storyRunCurrentCookieValue,
 	storyRunDeleteOutcome,
+	storyRunLibraryForViewer,
 	storyRunTokenCookieName,
 	writerRunFailure
 } from '#lib/application/startStoryRun.js';
@@ -41,11 +41,7 @@ import { postgresAccessQuotaFromEnv } from '#lib/adapters/persistence/postgresAc
 import { postgresContestBriefStoreFromEnv } from '#lib/adapters/persistence/postgresContestBriefStore.js';
 import { postgresStoryRunFromEnv } from '#lib/adapters/persistence/postgresStoryRun.js';
 import { InMemoryContestResearchRepository } from '#lib/adapters/research/inMemoryContestResearchRepository.js';
-import {
-	storyRunHasReadyStep,
-	toStoryRunSummary,
-	toStoryStudioRun
-} from '#lib/core/contracts/storyRunContract.js';
+import { storyRunHasReadyStep, toStoryStudioRun } from '#lib/core/contracts/storyRunContract.js';
 import { storyStudioRunPlan } from '#lib/core/domain/storyStudioRunPlan.js';
 import type { ForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
 import { validateForgeRequest } from '#lib/core/contracts/contestForgeContract.js';
@@ -95,7 +91,6 @@ export async function load({
 		cookies,
 		requestedRunId: url?.searchParams.get('run')?.trim()
 	});
-	const anonymousLibrary = await anonymousSavedRuns(openedRuns, cookies, userId);
 
 	return {
 		initialStudioRun: createInitialStoryStudioRun(brief),
@@ -111,19 +106,9 @@ export async function load({
 		currentRunId: savedRun?.runId ?? null,
 		currentRunRequest: savedRun?.request ?? null,
 		currentRunModel: savedRun?.modelId ?? null,
-		savedRuns:
-			anonymousLibrary?.status === 'ready'
-				? anonymousLibrary.runs
-				: library.status === 'ready'
-					? library.runs
-					: [],
-		libraryStatus: anonymousLibrary?.status === 'unavailable' ? 'unavailable' : library.status,
-		libraryMessage:
-			anonymousLibrary?.status === 'unavailable'
-				? anonymousLibrary.message
-				: library.status === 'unavailable'
-					? library.message
-					: '',
+		savedRuns: storyRunLibraryForViewer(userId, listed),
+		libraryStatus: userId ? library.status : 'unconfigured',
+		libraryMessage: userId && library.status === 'unavailable' ? library.message : '',
 		canContinue: savedRun?.canContinue ?? false,
 		canDelete: savedRun?.canDelete ?? false
 	};
@@ -384,7 +369,7 @@ export const actions: Actions = {
 			advanceTicket: advanced.chain ? randomUUID() : ''
 		};
 	},
-	deleteStoryRun: async ({ request, cookies, locals, url }) => {
+	deleteStoryRun: async ({ request, cookies, locals }) => {
 		const formData = await request.formData();
 		const runId = stringValue(formData, 'runId');
 		const identity = await locals.identity.currentIdentity();
@@ -415,17 +400,14 @@ export const actions: Actions = {
 			return fail(outcome.httpStatus, { storyStudio: outcome.failure, runId });
 		}
 
-		const remaining = storyRunCredentialCookieWithout(
+		const current = parseStoryRunCurrent(
 			cookies.get(storyRunCookieName),
-			cookies.get(storyRunTokenCookieName),
-			runId
+			cookies.get(storyRunTokenCookieName)
 		);
-		if (remaining) {
-			cookies.set(storyRunCookieName, remaining, storyRunCookieOptions(url.protocol));
-		} else {
+		if (!current || current.runId === runId) {
 			cookies.delete(storyRunCookieName, { path: '/' });
+			cookies.delete(storyRunTokenCookieName, { path: '/' });
 		}
-		cookies.delete(storyRunTokenCookieName, { path: '/' });
 		redirect(303, '/');
 	},
 	signIn: async (event) => authenticate(event, 'sign-in'),
@@ -586,42 +568,12 @@ function liveActionData(
 	};
 }
 
-async function anonymousSavedRuns(
-	opened: ReturnType<typeof postgresStoryRunFromEnv>,
-	cookies: StudioDraftCookies,
-	userId: string | null
-): Promise<
-	| { status: 'ready'; runs: ReturnType<typeof toStoryRunSummary>[] }
-	| { status: 'unavailable'; message: string }
-	| undefined
-> {
-	if (userId || !('port' in opened)) return undefined;
-	const credentials = parseStoryRunCredentials(
+function tokenForDisplayedRun(cookies: StudioDraftCookies, runId: string): string | null {
+	const current = parseStoryRunCurrent(
 		cookies.get(storyRunCookieName),
 		cookies.get(storyRunTokenCookieName)
 	);
-	const runs = [];
-	for (const credential of credentials) {
-		const stored = await readSavedStoryRun(opened.port, {
-			runId: credential.runId,
-			userId: null,
-			presentedToken: credential.token
-		});
-		if (stored.status === 'unavailable') {
-			return { status: 'unavailable', message: writerRunFailure(stored.reason).error.message };
-		}
-		if (stored.status === 'stored') runs.push(toStoryRunSummary(stored.run));
-	}
-	return { status: 'ready', runs };
-}
-
-function tokenForDisplayedRun(cookies: StudioDraftCookies, runId: string): string | null {
-	return (
-		parseStoryRunCredentials(
-			cookies.get(storyRunCookieName),
-			cookies.get(storyRunTokenCookieName)
-		).find((credential) => credential.runId === runId)?.token ?? null
-	);
+	return current?.runId === runId ? current.token : null;
 }
 
 function rememberStoryRunCookie(
@@ -630,16 +582,10 @@ function rememberStoryRunCookie(
 	runId: string,
 	cookieToken: string
 ) {
-	const options = storyRunCookieOptions(protocol);
 	cookies.set(
 		storyRunCookieName,
-		storyRunCredentialCookie(
-			cookies.get(storyRunCookieName),
-			cookies.get(storyRunTokenCookieName),
-			runId,
-			cookieToken
-		),
-		options
+		storyRunCurrentCookieValue(runId, cookieToken),
+		storyRunCookieOptions(protocol)
 	);
 	cookies.delete(storyRunTokenCookieName, { path: '/' });
 }
@@ -651,23 +597,19 @@ async function savedRunForPage(input: {
 	requestedRunId: string | undefined;
 }) {
 	if (!('port' in input.opened)) return undefined;
-	const credentials = parseStoryRunCredentials(
+	const current = parseStoryRunCurrent(
 		input.cookies.get(storyRunCookieName),
 		input.cookies.get(storyRunTokenCookieName)
 	);
-	if (
-		input.requestedRunId &&
-		!input.userId &&
-		!credentials.some((credential) => credential.runId === input.requestedRunId)
-	) {
+	const runId = input.userId ? (input.requestedRunId ?? current?.runId) : current?.runId;
+	if (!runId) return undefined;
+	if (!input.userId && input.requestedRunId && input.requestedRunId !== current?.runId) {
 		return undefined;
 	}
-	const runId = input.requestedRunId ?? credentials.at(-1)?.runId;
-	if (!runId) return undefined;
 	const stored = await readSavedStoryRun(input.opened.port, {
 		runId,
 		userId: input.userId,
-		presentedToken: credentials.find((credential) => credential.runId === runId)?.token ?? null
+		presentedToken: current?.runId === runId ? (current?.token ?? null) : null
 	});
 	if (stored.status !== 'stored') return undefined;
 

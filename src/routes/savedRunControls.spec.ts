@@ -38,6 +38,28 @@ describe('saved run controls', () => {
 		expect(body).toContain('Saved lane title');
 	});
 
+	it('does not render a saved-run library from a cookie when nobody is signed in', () => {
+		const { body } = render(Page, {
+			props: {
+				data: pageData({
+					identity: { status: 'unconfigured' },
+					savedRuns: [
+						{
+							id: 'run-hidden',
+							workingTitle: 'Hidden anonymous run',
+							pinnedBriefVersionId: 'seed-2026-05-29',
+							status: 'started',
+							createdAt: '2026-12-15T15:00:00.000Z'
+						}
+					]
+				}) as unknown as PageData
+			}
+		});
+
+		expect(body).not.toContain('Hidden anonymous run');
+		expect(body).not.toContain('aria-label="Saved runs"');
+	});
+
 	it('asks for the next wave once per chain ticket', () => {
 		const calls: string[] = [];
 		const form = {
