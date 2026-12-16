@@ -727,20 +727,24 @@ describe('run live story studio', () => {
 	});
 
 	it('names a minute that appears in the accepted cold open', async () => {
+		const spoken =
+			'At minute three, Mara Vey loses her public name in court because her lover prices the stolen crown debt.';
 		const coldOpen = {
 			...validColdOpenOutput,
 			variants: validColdOpenOutput.variants.map((variant, index) =>
 				index === 0
 					? {
 							...variant,
-							text: 'At minute three, Mara Vey loses her public name in court because her lover prices the stolen crown debt.'
+							text: spoken
 						}
 					: variant
 			)
 		};
-		const provider = new FakeStoryModuleProvider(
-			providerSuccess(JSON.stringify(minuteThreeDropOffOutput))
-		);
+		const quotedDropOff = {
+			...minuteThreeDropOffOutput,
+			precedingSentence: spoken
+		};
+		const provider = new FakeStoryModuleProvider(providerSuccess(JSON.stringify(quotedDropOff)));
 		const research = new InMemoryContestResearchRepository();
 		const brief = research.findById(defaultForgeRequest.contestId);
 		if (!brief) throw new Error('missing brief');
@@ -755,12 +759,20 @@ describe('run live story studio', () => {
 			brief,
 			artifacts: [acceptedColdOpen(coldOpen)]
 		});
+		const output = artifact.result?.output;
 		const minute =
-			artifact.result?.output &&
-			typeof artifact.result.output === 'object' &&
-			'minute' in artifact.result.output &&
-			typeof artifact.result.output.minute === 'string'
-				? artifact.result.output.minute
+			output &&
+			typeof output === 'object' &&
+			'minute' in output &&
+			typeof output.minute === 'string'
+				? output.minute
+				: '';
+		const precedingSentence =
+			output &&
+			typeof output === 'object' &&
+			'precedingSentence' in output &&
+			typeof output.precedingSentence === 'string'
+				? output.precedingSentence
 				: '';
 		const opening = String(provider.requests[0]?.input.opening ?? '');
 
@@ -768,6 +780,8 @@ describe('run live story studio', () => {
 		expect(opening.toLowerCase()).toContain('minute three');
 		expect(minute.toLowerCase()).toContain('minute three');
 		expect(opening.toLowerCase()).toContain(minute.toLowerCase());
+		expect(precedingSentence).toBe(spoken);
+		expect(opening).toContain(precedingSentence);
 		expect(provider.requests).toHaveLength(1);
 		expect(provider.requests[0]?.moduleId).toBe('drop-off-simulator');
 	});

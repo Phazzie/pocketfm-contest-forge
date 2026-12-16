@@ -47,6 +47,7 @@ describe('drop-off simulator quality gate', () => {
 
 		expect(minuteThreeOpening.toLowerCase()).toContain('minute three');
 		expect(minuteThreeDropOffOutput.minute.toLowerCase()).toContain('minute three');
+		expect(minuteThreeOpening).toContain(minuteThreeDropOffOutput.precedingSentence);
 		expect(evaluateLiveModuleQuality(review, evaluateDropOffSimulatorQuality).accepted).toBe(true);
 		expect(
 			evaluateLiveModuleQuality(
@@ -86,6 +87,31 @@ describe('drop-off simulator quality gate', () => {
 		);
 		expect(slugOnly.issues.map((issue) => issue.message).join(' ')).toContain(
 			'does not appear in the accepted cold open'
+		);
+	});
+
+	it('rejects a preceding sentence that does not occur in the accepted cold open', () => {
+		const paraphrased = {
+			...minuteThreeDropOffOutput,
+			precedingSentence:
+				'Mara Vey loses her public name in court because her lover prices the stolen crown debt.'
+		};
+		const result = evaluateDropOffSimulatorQuality({
+			moduleId: 'drop-off-simulator',
+			protagonistName: dropOffSimulatorFixtureInput.protagonistName,
+			input: {
+				...dropOffSimulatorFixtureInput,
+				opening: minuteThreeOpening
+			},
+			output: paraphrased
+		});
+
+		expect(minuteThreeOpening.toLowerCase()).toContain('minute three');
+		expect(paraphrased.minute.toLowerCase()).toContain('minute three');
+		expect(minuteThreeOpening).not.toContain(paraphrased.precedingSentence);
+		expect(result.accepted).toBe(false);
+		expect(result.issues.map((issue) => issue.message).join(' ')).toContain(
+			'preceding sentence does not occur in the accepted cold open'
 		);
 	});
 

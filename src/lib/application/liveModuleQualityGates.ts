@@ -286,13 +286,25 @@ export function evaluateDropOffSimulatorQuality(review: ProseQualityReview): Pro
 			message: 'Drop-off simulator needs the accepted cold open before it can check the minute.',
 			severity: 'error'
 		});
-	} else if (!namesOpeningMinute(output.minute, parsedInput.data.opening)) {
-		issues.push({
-			code: 'MISSING_SPECIFIC_COST',
-			field: `${review.moduleId}.minute`,
-			message: 'Drop-off simulator names a minute that does not appear in the accepted cold open.',
-			severity: 'error'
-		});
+	} else {
+		if (!namesOpeningMinute(output.minute, parsedInput.data.opening)) {
+			issues.push({
+				code: 'MISSING_SPECIFIC_COST',
+				field: `${review.moduleId}.minute`,
+				message:
+					'Drop-off simulator names a minute that does not appear in the accepted cold open.',
+				severity: 'error'
+			});
+		}
+
+		if (!precedingSentenceOccursInOpening(output.precedingSentence, parsedInput.data.opening)) {
+			issues.push({
+				code: 'MISSING_SPECIFIC_COST',
+				field: `${review.moduleId}.precedingSentence`,
+				message: 'Drop-off simulator preceding sentence does not occur in the accepted cold open.',
+				severity: 'error'
+			});
+		}
 	}
 
 	return {
@@ -320,6 +332,17 @@ function displayedDropOffLines(
 	]
 		.map((line) => line.trim())
 		.filter((line) => line.length > 0);
+}
+
+function precedingSentenceOccursInOpening(sentence: string, opening: string): boolean {
+	const quoted = normalizeQuotedText(sentence);
+	const source = normalizeQuotedText(opening);
+
+	return quoted.length > 0 && source.includes(quoted);
+}
+
+function normalizeQuotedText(value: string): string {
+	return value.toLowerCase().replace(/\s+/g, ' ').trim();
 }
 
 function namesOpeningMinute(named: string, opening: string): boolean {

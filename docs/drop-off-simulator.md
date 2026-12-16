@@ -49,6 +49,8 @@ the replacement beat.
 - 2026-12-15: A named minute must appear in the opening. "minute 3" and "minute three" are the same
   minute. "the first minute" is minute 1. If the opening names no minute, minute 1 is allowed. An
   id or slug does not count.
+- 2026-12-15: `precedingSentence` must occur in the accepted opening. A matching minute does not
+  accept an invented or paraphrased sentence. Whitespace and case do not change the quote.
 - 2026-12-15: The module calls `evaluateModuleProseQuality` on the minute, the preceding sentence,
   the reason, and the replacement. It calls `evaluateProseRubric` on the displayed lines other than
   the replacement. The executor still runs the shared rubric on the replacement. A generic phrase
@@ -61,8 +63,8 @@ the replacement beat.
 ## Outcomes & Retrospective
 
 The drop-off simulator is a live step on the saved-run wave path. The quality gate rejects a minute
-that is not in the opening, a slug-only minute, generic advice, and a replacement that fails the
-shared rubric. `npm run verify` is the handoff check. The idle card no longer says the module is
+that is not in the opening, a preceding sentence that does not occur in that opening, a slug-only
+minute, generic advice, and a replacement that fails the shared rubric. `npm run verify` is the handoff check. The idle card no longer says the module is
 not shipped, so the browser smoke was run at the desktop and mobile widths in
 `scripts/browser-smoke.mjs`.
 
@@ -106,6 +108,7 @@ the browser smoke is a zero exit code at both widths, with no console errors.
 - Cold open off locks the card and spends no provider call.
 - Retention Black Box off locks the card and spends no provider call, even when a cold open exists.
 - The artifact names a minute that appears in the accepted cold open.
+- The preceding sentence occurs in that opening. A paraphrase is a failed artifact.
 - A provider failure on the saved step is failed, and cliffhanger futures, trope mutation, and
   council stay pending.
 - The module uses the same prose gate as the modules already on main. A rubric miss is a failed

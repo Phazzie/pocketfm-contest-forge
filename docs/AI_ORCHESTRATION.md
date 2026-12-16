@@ -262,7 +262,8 @@ A deselected live module stays locked and makes no provider call. A not-shipped 
 council review. The obsession graph and the drop-off simulator use the same prose floor and rubric
 as the other live modules. For the graph, that includes the lines the board shows besides the
 bargain text. For the drop-off, that includes the minute, the sentence before the drop, the reason,
-and the replacement. A minute has to appear in the accepted opening. An id does not count. If the
+and the replacement. A minute has to appear in the accepted opening. The preceding sentence
+has to occur in that opening, as a quote, not a paraphrase. An id does not count. If the
 opening names no minute, the cold open itself is the first minute. A rubric miss is a failed
 artifact. The gate does not call the provider a second time.
 
