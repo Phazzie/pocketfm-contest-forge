@@ -52,6 +52,158 @@ describe('obsession graph quality gate', () => {
 		);
 	});
 
+	it('keeps short desire words such as love, win, and foe', () => {
+		const input = {
+			...obsessionGraphFixtureInput,
+			emotionalPromise: 'Win her love',
+			tabooLever: 'Love the foe'
+		};
+		const output = {
+			...obsessionGraphFixtureOutput,
+			nodes: obsessionGraphFixtureOutput.nodes.map((node, index) =>
+				index === 0
+					? { ...node, wants: 'Win her love before the court takes her public name.' }
+					: node
+			),
+			variants: obsessionGraphFixtureOutput.variants.map((variant, index) =>
+				index === 0 ? { ...variant, desire: 'Love the foe' } : variant
+			)
+		};
+		const review = {
+			moduleId: 'obsession-graph',
+			protagonistName: input.protagonistName,
+			input,
+			output
+		};
+
+		expect(evaluateLiveModuleQuality(review, evaluateObsessionGraphQuality).accepted).toBe(true);
+	});
+
+	it('accepts a faithful graph when every seed word is too small to keep', () => {
+		const input = {
+			...obsessionGraphFixtureInput,
+			emotionalPromise: 'To be',
+			tabooLever: 'Or not'
+		};
+		const output = {
+			...obsessionGraphFixtureOutput,
+			nodes: obsessionGraphFixtureOutput.nodes.map((node, index) =>
+				index === 0 ? { ...node, wants: 'To be the lover who pays the public court debt.' } : node
+			)
+		};
+		const generic = {
+			...genericObsessionGraphOutput,
+			variants: genericObsessionGraphOutput.variants.map((variant) => ({
+				...variant,
+				id: 'to-be'
+			}))
+		};
+
+		expect(
+			evaluateLiveModuleQuality(
+				{
+					moduleId: 'obsession-graph',
+					protagonistName: input.protagonistName,
+					input,
+					output
+				},
+				evaluateObsessionGraphQuality
+			).accepted
+		).toBe(true);
+		expect(
+			evaluateLiveModuleQuality(
+				{
+					moduleId: 'obsession-graph',
+					protagonistName: input.protagonistName,
+					input,
+					output: generic
+				},
+				evaluateObsessionGraphQuality
+			).accepted
+		).toBe(false);
+	});
+
+	it('does not treat a seed term hidden in an identifier as the desire', () => {
+		const output = {
+			...genericObsessionGraphOutput,
+			nodes: genericObsessionGraphOutput.nodes.map((node, index) =>
+				index === 0 ? { ...node, id: 'desire-erasure' } : node
+			),
+			variants: genericObsessionGraphOutput.variants.map((variant) => ({
+				...variant,
+				id: 'erasure'
+			}))
+		};
+		const result = evaluateObsessionGraphQuality({
+			moduleId: 'obsession-graph',
+			protagonistName: obsessionGraphFixtureInput.protagonistName,
+			input: obsessionGraphFixtureInput,
+			output
+		});
+
+		expect(result.accepted).toBe(false);
+		expect(result.issues.map((issue) => issue.message).join(' ')).toContain(
+			'names no desire from the seed'
+		);
+	});
+
+	it('rejects generic writing advice in a displayed desire field', () => {
+		const withTension = {
+			...obsessionGraphFixtureOutput,
+			nodes: obsessionGraphFixtureOutput.nodes.map((node, index) =>
+				index === 0 ? { ...node, wants: 'add tension' } : node
+			)
+		};
+		const withAudience = {
+			...obsessionGraphFixtureOutput,
+			variants: obsessionGraphFixtureOutput.variants.map((variant, index) =>
+				index === 0 ? { ...variant, desire: 'engage the audience' } : variant
+			)
+		};
+
+		for (const output of [withTension, withAudience]) {
+			const result = evaluateLiveModuleQuality(
+				{
+					moduleId: 'obsession-graph',
+					protagonistName: obsessionGraphFixtureInput.protagonistName,
+					input: obsessionGraphFixtureInput,
+					output
+				},
+				evaluateObsessionGraphQuality
+			);
+
+			expect(result.accepted).toBe(false);
+			expect(result.issues.map((issue) => issue.code)).toContain('GENERIC_WRITING_ADVICE');
+		}
+	});
+
+	it('rejects a displayed punishment that cannot be spoken', () => {
+		const output = {
+			...obsessionGraphFixtureOutput,
+			nodes: obsessionGraphFixtureOutput.nodes.map((node, index) =>
+				index === 0
+					? {
+							...node,
+							punishedFor:
+								'The image shows Mara losing her public name in court beside the stolen crown debt while every listening witness counts the same debt again before anyone in the room can breathe.'
+						}
+					: node
+			)
+		};
+		const result = evaluateLiveModuleQuality(
+			{
+				moduleId: 'obsession-graph',
+				protagonistName: obsessionGraphFixtureInput.protagonistName,
+				input: obsessionGraphFixtureInput,
+				output
+			},
+			evaluateObsessionGraphQuality
+		);
+
+		expect(result.accepted).toBe(false);
+		expect(result.issues.map((issue) => issue.code)).toContain('RUBRIC_VOICE');
+	});
+
 	it('uses the same prose gate, so a rubric miss is not accepted', () => {
 		const review = {
 			moduleId: 'obsession-graph',
