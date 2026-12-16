@@ -247,7 +247,7 @@ describe('module prose quality', () => {
 		expect(rubric.issues[1]?.message).toContain(concreteStakePhrase);
 	});
 
-	it('rejects promoted prose that has to be seen to be understood', () => {
+	it('rejects promoted prose that depends on something the listener cannot hear', () => {
 		const rubric = evaluateProseRubric({
 			moduleId: 'cold-open-lab',
 			protagonistName: 'Mara Vey',
@@ -255,7 +255,7 @@ describe('module prose quality', () => {
 				variants: [
 					{
 						id: 'seen-court',
-						text: 'Mara loses her public name in court because we see the stolen crown debt.',
+						text: 'The image shows Mara losing her public name in court beside the stolen crown debt.',
 						firstMinuteQuestion: 'What proof forces the debt?',
 						audioNote: 'Lead with the court.',
 						acquisitionStrategy: 'Public shame first.'
@@ -270,5 +270,87 @@ describe('module prose quality', () => {
 		expect(rubric.accepted).toBe(false);
 		expect(rubric.issues.map((issue) => issue.code)).toContain('RUBRIC_VOICE');
 		expect(rubric.issues.map((issue) => issue.message).join(' ')).toContain(visualVoicePhrase);
+	});
+
+	it('accepts a concrete hospital scene that is not in the short place vocabulary', () => {
+		const review = {
+			moduleId: 'cold-open-lab',
+			protagonistName: 'Mara Vey',
+			output: {
+				variants: [
+					{
+						id: 'hospital-knife',
+						text: 'Mara holds a knife to her lover\'s throat in the hospital. "Pay the price or your family dies."',
+						firstMinuteQuestion: 'What proof forces the debt?',
+						audioNote: 'Lead with the knife and the price.',
+						acquisitionStrategy: 'Public shame first.'
+					}
+				],
+				winnerRationale: 'The lover brings proof.',
+				rejectionNotes: ['Keep the accusation audible.']
+			}
+		};
+		const unlistedPlace = {
+			...review,
+			output: {
+				...review.output,
+				variants: [
+					{
+						...review.output.variants[0],
+						id: 'warehouse-knife',
+						text: 'Mara holds a knife to her lover\'s throat in the warehouse. "Pay the price or your family dies."'
+					}
+				]
+			}
+		};
+
+		expect(evaluateModuleProseQuality(review).accepted).toBe(true);
+		expect(evaluateProseRubric(review)).toEqual({ accepted: true, issues: [] });
+		expect(evaluateModuleProseQuality(unlistedPlace).accepted).toBe(true);
+		expect(evaluateProseRubric(unlistedPlace)).toEqual({ accepted: true, issues: [] });
+	});
+
+	it('accepts spoken dialogue that says look at or see the', () => {
+		const review = {
+			moduleId: 'cold-open-lab',
+			protagonistName: 'Mara Vey',
+			output: {
+				variants: [
+					{
+						id: 'spoken-price',
+						text: 'Mara slams the stolen crown onto the court floor. "Look at the price you paid," her lover says. "Your family is next."',
+						firstMinuteQuestion: 'What proof forces the debt?',
+						audioNote: 'Lead with the crown and the price.',
+						acquisitionStrategy: 'Public shame first.'
+					}
+				],
+				winnerRationale: 'The lover brings proof.',
+				rejectionNotes: ['Keep the accusation audible.']
+			}
+		};
+
+		expect(evaluateModuleProseQuality(review).accepted).toBe(true);
+		expect(evaluateProseRubric(review)).toEqual({ accepted: true, issues: [] });
+	});
+
+	it('keeps council findings that mention look at or see the', () => {
+		const rubric = evaluateProseRubric({
+			moduleId: 'council-review',
+			protagonistName: 'Mara Vey',
+			output: {
+				roles: [
+					{
+						finding: 'See the lover hand Mara the stolen proof in court before any lore.',
+						evidence: 'The cold open already puts the name debt on the court floor.',
+						revisionMove: 'Look at the price Mara pays and make the family debt public.',
+						riskIfIgnored: 'Specific risk: listeners miss the court debt.'
+					}
+				],
+				consensus: 'Keep the court, the lover, and the stolen name audible.',
+				topRevisionMove: 'Make the lover pay a public price in court.'
+			}
+		});
+
+		expect(rubric).toEqual({ accepted: true, issues: [] });
 	});
 });

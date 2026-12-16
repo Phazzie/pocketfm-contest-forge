@@ -313,6 +313,42 @@ const scenePressurePlaces = [
 	'witness'
 ];
 
+// Positive signals only. A miss does not reject a scene that already shows a stake.
+// Hospital, lab, and forest are settings the genre-aware gate already treats as scenes.
+const diagnosticPlaceTerms = [
+	...scenePressurePlaces,
+	'alley',
+	'archive',
+	'classroom',
+	'elevator',
+	'forest',
+	'garden',
+	'hospital',
+	'lab',
+	'library',
+	'palace',
+	'school',
+	'station'
+];
+
+const physicalSceneTerms = [
+	'blade',
+	'blood',
+	'chest',
+	'crown',
+	'fist',
+	'floor',
+	'gun',
+	'knife',
+	'neck',
+	'rope',
+	'throat',
+	'wrist'
+];
+
+const settingPhrase =
+	/\b(?:in|into|at|on|onto|inside|outside|near|under|behind|across|through) the [a-z]{3,}\b/;
+
 const scenePressureActs = [
 	'accusation',
 	'accused',
@@ -333,15 +369,13 @@ const scenePressureActs = [
 	'trap'
 ];
 
-const visualContextPatterns = [
+const unheardVisualPatterns = [
 	/\bas pictured\b/,
 	/\bcamera cuts\b/,
-	/\blook at the\b/,
 	/\bon screen\b/,
-	/\bsee the\b/,
 	/\bshown above\b/,
 	/\bthe image shows\b/,
-	/\bwe see\b/
+	/\b(?:see|look at) the (?:image|picture|chart|diagram|screen|caption|panel)\b/
 ];
 
 const promotedProsePaddingKeys = new Set([
@@ -386,7 +420,7 @@ export function evaluateProseRubric(review: ProseQualityReview): ProseQualityRes
 		});
 	}
 
-	if (!hasAny(lowerProse, scenePressurePlaces) || !hasAny(lowerProse, scenePressureActs)) {
+	if (!hasConcreteStake(lowerProse)) {
 		issues.push({
 			code: 'RUBRIC_CONCRETE_STAKE',
 			field: `${review.moduleId}.output`,
@@ -395,7 +429,7 @@ export function evaluateProseRubric(review: ProseQualityReview): ProseQualityRes
 		});
 	}
 
-	const visualPhrase = visualContextPatterns.find((pattern) => pattern.test(lowerProse));
+	const visualPhrase = unheardVisualPatterns.find((pattern) => pattern.test(lowerProse));
 	const longSentence = lines.some((line) =>
 		sentencesOf(line).some((sentence) => wordCount(sentence) > spokenSentenceWordLimit)
 	);
@@ -418,6 +452,20 @@ export function evaluateProseRubric(review: ProseQualityReview): ProseQualityRes
 		accepted: issues.every((issue) => issue.severity !== 'error'),
 		issues
 	};
+}
+
+function hasConcreteStake(text: string): boolean {
+	const hasStake =
+		hasAny(text, scenePressureActs) || /\b(?:dies|die|kill|kills|killed)\b/.test(text);
+	return hasStake && hasScenePressure(text);
+}
+
+function hasScenePressure(text: string): boolean {
+	return (
+		hasAny(text, diagnosticPlaceTerms) ||
+		hasAny(text, physicalSceneTerms) ||
+		settingPhrase.test(text)
+	);
 }
 
 function promotedLines(output: unknown): string[] {
