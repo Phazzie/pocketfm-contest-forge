@@ -1,6 +1,12 @@
 // Created: 2026-05-26 14:50
 
-import { councilRoleIds, councilRoleLabels, type CouncilReviewInput } from './contract';
+import {
+	councilColdOpenReaderArtifactIds,
+	councilOptionalArtifactIds,
+	councilRoleIds,
+	councilRoleLabels,
+	type CouncilReviewInput
+} from './contract';
 import type {
 	SerializableProviderInput,
 	SerializableProviderValue,
@@ -12,7 +18,7 @@ import {
 	type ContestBriefPromptContext
 } from '#lib/story-modules/contestBriefPrompt.js';
 
-export const COUNCIL_REVIEW_PROMPT_VERSION = 'council-review.v3';
+export const COUNCIL_REVIEW_PROMPT_VERSION = 'council-review.v4';
 
 export const councilReviewPrompt = {
 	system:
@@ -24,40 +30,67 @@ export function buildCouncilReviewProviderInput(
 	input: CouncilReviewInput,
 	context?: ContestBriefPromptContext
 ): SerializableProviderInput {
+	const visible = visibleCouncilReviewInput(input);
+
 	return withContestBriefPromptInput(
 		{
 			seed: {
-				workingTitle: input.seed.workingTitle,
-				protagonistName: input.seed.protagonistName,
-				genre: input.seed.genre,
-				logline: input.seed.logline,
-				emotionalPromise: input.seed.emotionalPromise,
-				tabooLever: input.seed.tabooLever
+				workingTitle: visible.seed.workingTitle,
+				protagonistName: visible.seed.protagonistName,
+				genre: visible.seed.genre,
+				logline: visible.seed.logline,
+				emotionalPromise: visible.seed.emotionalPromise,
+				tabooLever: visible.seed.tabooLever
 			},
 			contestBrief: {
-				id: input.contestBrief.id,
-				contestName: input.contestBrief.contestName,
-				formatSignal: input.contestBrief.formatSignal,
-				promptPressure: input.contestBrief.promptPressure,
-				mandatoryElements: input.contestBrief.mandatoryElements
+				id: visible.contestBrief.id,
+				contestName: visible.contestBrief.contestName,
+				formatSignal: visible.contestBrief.formatSignal,
+				promptPressure: visible.contestBrief.promptPressure,
+				mandatoryElements: visible.contestBrief.mandatoryElements
 			},
-			acceptedArtifacts: input.acceptedArtifacts.map((artifact) => ({
+			acceptedArtifacts: visible.acceptedArtifacts.map((artifact) => ({
 				artifactId: artifact.artifactId,
 				label: artifact.label,
 				summary: artifact.summary,
 				evidence: artifact.evidence
 			})),
-			rejectedArtifacts: input.rejectedArtifacts.map((artifact) => ({
+			rejectedArtifacts: visible.rejectedArtifacts.map((artifact) => ({
 				artifactId: artifact.artifactId,
 				label: artifact.label,
 				status: artifact.status,
 				summary: artifact.summary,
 				issues: artifact.issues.map(issueToProviderValue)
 			})),
-			priorQualityIssues: input.priorQualityIssues.map(issueToProviderValue)
+			priorQualityIssues: visible.priorQualityIssues.map(issueToProviderValue)
 		},
 		context
 	);
+}
+
+export function visibleCouncilReviewInput(input: CouncilReviewInput): CouncilReviewInput {
+	const optionalIds = new Set<string>(councilOptionalArtifactIds);
+	const coldOpenReaders = new Set<string>(councilColdOpenReaderArtifactIds);
+	const coldOpenAccepted = input.acceptedArtifacts.some(
+		(artifact) => artifact.artifactId === 'cold-open-lab'
+	);
+	const acceptedArtifacts = input.acceptedArtifacts.filter((artifact) => {
+		if (coldOpenReaders.has(artifact.artifactId) && !coldOpenAccepted) return false;
+		return true;
+	});
+	const acceptedIds = new Set(acceptedArtifacts.map((artifact) => artifact.artifactId));
+
+	return {
+		...input,
+		acceptedArtifacts,
+		rejectedArtifacts: input.rejectedArtifacts.filter(
+			(artifact) => !optionalIds.has(artifact.artifactId)
+		),
+		priorQualityIssues: input.priorQualityIssues.filter((issue) => {
+			if (!optionalIds.has(issue.artifactId)) return true;
+			return acceptedIds.has(issue.artifactId);
+		})
+	};
 }
 
 export function buildCouncilReviewProviderMessages(
@@ -83,7 +116,8 @@ export function buildCouncilReviewProviderMessages(
 				'Every riskIfIgnored must start with "Specific risk:" or "Audience risk:" and name a concrete drop, trust, confusion, fake-payoff, stale-debt, generic-lane, or rejection risk.',
 				'Revision moves must be playable story changes, not abstract writing advice.',
 				'Do not use generic craft phrases such as strong hook, raise the stakes, emotional stakes, or build suspense.',
-				'If a prior artifact is missing or rejected, critique that absence directly instead of inventing the missing artifact.'
+				'If a prior artifact is missing or rejected, critique that absence directly instead of inventing the missing artifact.',
+				'If a tool is absent from the input, it did not produce prose. Do not invent that prose and do not describe the missing tool as if it had.'
 			].join('\n')
 		},
 		{

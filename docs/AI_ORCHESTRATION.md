@@ -122,6 +122,11 @@ the JSON input block and are not interpolated into system instructions. `cold-op
 `binge-debt-ledger.v2`, `cliffhanger-futures.v3`, `trope-mutation-lab.v5`, and `council-review.v3`
 keep those gates and add the pinned brief: applicable rules, source confidence, freshness, and an
 instruction not to invent a deadline or a prize. The provenance version is the brief id.
+`council-review.v4` keeps that gate and adds accepted prose from the obsession graph, the drop-off
+simulator, the ear test, and the repeatable ritual when those artifacts were accepted. A locked or
+failed one of those tools is omitted. The prompt tells the model that an absent tool did not
+produce prose. The council gate still does not require those tools, and it does not call the model
+again.
 
 `trope-mutation-lab.v4` hardens the provider prompt after production Story Studio smoke reached the
 module and failed closed on multiple `PROSE_QUALITY_REJECTION` cases. Each live `mutationRule` must
@@ -248,7 +253,10 @@ that module.
 `ear-test` needs an accepted cold open. It quotes a spoken line from that opening and does not read
 the first-minute question. If the cold open is off, or no cold open is accepted, those steps stay
 locked and make no provider call. `council-review` runs only after the original four live artifacts
-are accepted. A failed obsession graph, a failed drop-off, or a failed ear test does not block it.
+are accepted. A failed obsession graph, a failed drop-off, a failed ear test, or a failed ritual
+does not block it. Accepted prose from those tools is copied into the council input. Locked or
+failed prose is not. If the cold open is off, the ear test and the drop-off simulator are not in
+that input.
 
 The run order is declared in `src/lib/core/domain/storyStudioRunPlan.ts`. The first submit saves the
 run and does not call a model. Each later request advances at most two ready steps through
@@ -265,8 +273,10 @@ an accepted cold open and accepted endings, so it runs in the same wave as trope
 cliffhanger futures is accepted. When the obsession graph is accepted, the ritual input copies that
 graph. When it is not, the input has no graph and the prompt says not to invent one. A provider
 failure on the ritual is a failed step and does not invent prose. Council stays pending. Council
-review still waits only on the original four artifacts. A deselected live module stays locked and
-makes no provider call. The obsession graph, the drop-off simulator, the ear test, and the
+review still waits only on the original four artifacts. When council runs, it uses an accepted
+obsession graph, drop-off, ear test, or ritual and leaves a locked or failed one out of the input.
+A deselected live module stays locked and makes no provider call. The obsession graph, the drop-off
+simulator, the ear test, and the
 repeatable ritual use the same prose floor and rubric as the other live modules. For the graph,
 that includes the lines the board shows besides the bargain text. For the drop-off, that includes
 the minute, the sentence before the drop, the reason, and the replacement. For the ear test, that

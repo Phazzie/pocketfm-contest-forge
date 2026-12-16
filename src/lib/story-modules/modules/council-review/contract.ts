@@ -2,6 +2,22 @@
 
 import { z } from 'zod';
 
+export const councilRequiredArtifactIds = [
+	'cold-open-lab',
+	'binge-debt-ledger',
+	'cliffhanger-futures',
+	'trope-mutation-lab'
+] as const;
+
+export const councilOptionalArtifactIds = [
+	'obsession-graph',
+	'drop-off-simulator',
+	'ear-test',
+	'repeatable-ritual'
+] as const;
+
+export const councilColdOpenReaderArtifactIds = ['drop-off-simulator', 'ear-test'] as const;
+
 export const councilRoleIds = [
 	'listener-saboteur',
 	'trope-criminal',
