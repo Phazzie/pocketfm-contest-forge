@@ -38,7 +38,8 @@ export type QualityGateId =
 	| 'strange-room'
 	| 'role-evidence'
 	| 'revision-move'
-	| 'contest-fit';
+	| 'contest-fit'
+	| 'seed-desire';
 
 export type ModuleExecutionMode = 'fixture' | 'demo' | 'live';
 export type ModuleResultStatus = 'success' | 'partial' | 'failed';

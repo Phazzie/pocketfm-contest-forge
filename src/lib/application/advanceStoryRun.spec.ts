@@ -28,15 +28,13 @@ describe('advance story run', () => {
 	it('saves two ready steps in one wave and does not rerun an accepted step or charge again', async () => {
 		const quota = new InMemoryAccessQuota();
 		const runs = new InMemoryStoryRun();
-		const plan = independentWave(storyStudioRunPlan);
-		const started = await startFor(quota, runs, defaultForgeRequest, plan);
+		const started = await startFor(quota, runs, defaultForgeRequest);
 		const calls: StoryStudioArtifactId[] = [];
 		const first = await advanceStoryRun({
 			runs,
 			runId: started.run.id,
 			userId,
 			presentedToken: started.cookieToken ?? null,
-			plan,
 			budget,
 			nowMs: () => now.getTime(),
 			runStep: async ({ stepId }) => {
@@ -47,15 +45,14 @@ describe('advance story run', () => {
 
 		expect(first.ok).toBe(true);
 		if (!first.ok) return;
-		expect(first.advancedStepIds).toEqual(['cold-open-lab', 'binge-debt-ledger']);
-		expect(calls).toEqual(['cold-open-lab', 'binge-debt-ledger']);
+		expect(first.advancedStepIds).toEqual(['cold-open-lab', 'obsession-graph']);
+		expect(calls).toEqual(['cold-open-lab', 'obsession-graph']);
 
 		const second = await advanceStoryRun({
 			runs,
 			runId: started.run.id,
 			userId,
 			presentedToken: started.cookieToken ?? null,
-			plan,
 			budget,
 			nowMs: () => now.getTime(),
 			runStep: async ({ stepId }) => {
@@ -65,8 +62,9 @@ describe('advance story run', () => {
 		});
 		expect(second.ok).toBe(true);
 		if (!second.ok) return;
+		expect(second.advancedStepIds).toEqual(['binge-debt-ledger']);
 		expect(second.advancedStepIds).not.toContain('cold-open-lab');
-		expect(second.advancedStepIds).not.toContain('binge-debt-ledger');
+		expect(second.advancedStepIds).not.toContain('obsession-graph');
 		expect(calls.filter((id) => id === 'cold-open-lab')).toHaveLength(1);
 		expect(await probe(quota)).toMatchObject({ status: 'allowed', requestCount: 2 });
 	});
@@ -109,7 +107,7 @@ describe('advance story run', () => {
 		});
 		expect(retried.ok).toBe(true);
 		if (!retried.ok) return;
-		expect(retried.advancedStepIds).toEqual(['cold-open-lab']);
+		expect(retried.advancedStepIds).toEqual(['cold-open-lab', 'obsession-graph']);
 	});
 
 	it('returns the accepted cold open and the still-pending next step after reload', async () => {
@@ -193,7 +191,7 @@ describe('advance story run', () => {
 		expect(advanced.ok).toBe(true);
 		expect(calls).not.toContain('cold-open-lab');
 		expect(started.run.steps.find((step) => step.id === 'cold-open-lab')?.status).toBe('locked');
-		expect(started.run.steps.find((step) => step.id === 'obsession-graph')?.status).toBe('locked');
+		expect(started.run.steps.find((step) => step.id === 'obsession-graph')?.status).toBe('pending');
 	});
 
 	it('continues the next pending step after reload without charging quota', async () => {

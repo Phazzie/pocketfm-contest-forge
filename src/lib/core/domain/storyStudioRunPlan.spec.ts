@@ -18,7 +18,7 @@ describe('story studio run plan', () => {
 			storyStudioRunPlan.map((step) => [step.id, step.wave, step.availability, step.mechanismId])
 		).toEqual([
 			['cold-open-lab', 1, 'live', 'cold-open-split-test'],
-			['obsession-graph', 1, 'not-shipped', 'desire-lattice'],
+			['obsession-graph', 1, 'live', 'desire-lattice'],
 			['binge-debt-ledger', 2, 'live', 'binge-debt-ledger'],
 			['drop-off-simulator', 2, 'not-shipped', 'retention-black-box'],
 			['ear-test', 2, 'not-shipped', 'audio-mouthfeel'],
@@ -49,6 +49,7 @@ describe('story studio run plan', () => {
 			storyStudioRunPlan.filter((item) => item.availability === 'live').map((item) => item.id)
 		).toEqual([
 			'cold-open-lab',
+			'obsession-graph',
 			'binge-debt-ledger',
 			'cliffhanger-futures',
 			'trope-mutation-lab',
@@ -75,8 +76,8 @@ describe('story studio run plan', () => {
 		expect(notShippedStoryStudioSummary(step('drop-off-simulator'))).toBe(
 			'The live drop-off simulator is not shipped yet.'
 		);
-		expect(notShippedStoryStudioSummary(step('obsession-graph'))).toBe(
-			'The live obsession graph is not shipped yet.'
+		expect(() => notShippedStoryStudioSummary(step('obsession-graph'))).toThrow(
+			'obsession-graph is a live Story Studio step.'
 		);
 		expect(notShippedStoryStudioSummary(step('ear-test'))).toBe(
 			'The live ear test is not shipped yet.'
@@ -87,6 +88,7 @@ describe('story studio run plan', () => {
 
 		const artifacts = assembleStoryStudioArtifacts([
 			waiting('cold-open-lab'),
+			waiting('obsession-graph'),
 			waiting('binge-debt-ledger'),
 			waiting('cliffhanger-futures'),
 			waiting('trope-mutation-lab'),
@@ -96,7 +98,6 @@ describe('story studio run plan', () => {
 
 		expect(artifacts.map((artifact) => artifact.id)).toEqual([...storyStudioArtifactIds]);
 		expect(unshipped.map((artifact) => artifact.summary)).toEqual([
-			'The live obsession graph is not shipped yet.',
 			'The live drop-off simulator is not shipped yet.',
 			'The live ear test is not shipped yet.',
 			'The live repeatable ritual is not shipped yet.'

@@ -1,7 +1,13 @@
 // Created: 2026-05-29 11:08
 
+import { randomUUID } from 'node:crypto';
 import { describe, expect, it } from 'vitest';
+import { InMemoryAccessQuota } from '#lib/adapters/persistence/inMemoryAccessQuota.js';
+import { InMemoryContestBriefStore } from '#lib/adapters/persistence/inMemoryContestBriefStore.js';
+import { InMemoryStoryRun } from '#lib/adapters/persistence/inMemoryStoryRun.js';
+import { advanceStoryRun } from '#lib/application/advanceStoryRun.js';
 import { defaultForgeRequest } from '#lib/application/defaultForgeRequest.js';
+import { startStoryRun } from '#lib/application/startStoryRun.js';
 import { RunLiveStoryStudio } from '#lib/application/runLiveStoryStudio.js';
 import type { RunLiveStoryStudioConfig } from '#lib/application/runLiveStoryStudio.js';
 import { InMemoryContestResearchRepository } from '#lib/adapters/research/inMemoryContestResearchRepository.js';
@@ -20,6 +26,7 @@ import {
 } from '#lib/core/domain/storyStudioRunPlan.js';
 import { createStoryModuleRegistry, defaultStoryModules } from '#lib/story-modules/registry.js';
 import type { ColdOpenLabOutput } from '#lib/story-modules/modules/cold-open-lab/contract.js';
+import { obsessionGraphFixtureOutput } from '#lib/story-modules/modules/obsession-graph/fixtures.js';
 import type { BingeDebtLedgerOutput } from '#lib/story-modules/modules/binge-debt-ledger/contract.js';
 import type { CliffhangerFuturesOutput } from '#lib/story-modules/modules/cliffhanger-futures/contract.js';
 import type { CouncilReviewOutput } from '#lib/story-modules/modules/council-review/contract.js';
@@ -54,6 +61,7 @@ describe('run live story studio', () => {
 	it('returns accepted cold-open, debt-ledger, cliffhanger, and trope artifacts', async () => {
 		const provider = new FakeStoryModuleProvider([
 			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
 			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
 			providerSuccess(JSON.stringify(validTropeMutationLabOutput)),
@@ -72,6 +80,10 @@ describe('run live story studio', () => {
 			expect(artifactById(result.data.artifacts, 'cold-open-lab').status).toBe('accepted');
 			expect(artifactById(result.data.artifacts, 'cold-open-lab').result?.output).toMatchObject({
 				winnerId: 'court-name-theft'
+			});
+			expect(artifactById(result.data.artifacts, 'obsession-graph').status).toBe('accepted');
+			expect(artifactById(result.data.artifacts, 'obsession-graph').result?.output).toMatchObject({
+				winnerId: 'erasure-bargain'
 			});
 			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').status).toBe('accepted');
 			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').result?.output).toMatchObject(
@@ -97,9 +109,9 @@ describe('run live story studio', () => {
 			});
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 5,
+				accepted: 6,
 				failed: 0,
-				locked: 4
+				locked: 3
 			});
 			expect(result.data.contestFreshness).toMatchObject({
 				source: 'curated',
@@ -159,9 +171,10 @@ describe('run live story studio', () => {
 	});
 
 	it('surfaces provider failure as a failed cold-open artifact without fixture fallback', async () => {
-		const provider = new FakeStoryModuleProvider(
-			providerFailure('PROVIDER_UNAVAILABLE', 'XAI_API_KEY is not configured.')
-		);
+		const provider = new FakeStoryModuleProvider([
+			providerFailure('PROVIDER_UNAVAILABLE', 'XAI_API_KEY is not configured.'),
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput))
+		]);
 		const result = await runUseCase(provider);
 
 		expect(result.success).toBe(true);
@@ -171,21 +184,26 @@ describe('run live story studio', () => {
 			expect(coldOpen.status).toBe('failed');
 			expect(coldOpen.result?.output).toBeUndefined();
 			expect(coldOpen.issues.map((issue) => issue.code)).toContain('PROVIDER_UNAVAILABLE');
+			expect(artifactById(result.data.artifacts, 'obsession-graph').status).toBe('accepted');
 			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').status).toBe('locked');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 0,
+				accepted: 1,
 				failed: 1,
-				locked: 8
+				locked: 7
 			});
 		}
-		expect(provider.requests).toHaveLength(1);
+		expect(provider.requests.map((request) => request.moduleId)).toEqual([
+			'cold-open-lab',
+			'obsession-graph'
+		]);
 	});
 
 	it('locks deselected live mechanisms before spending provider calls', async () => {
-		const provider = new FakeStoryModuleProvider(
-			providerSuccess(JSON.stringify(validColdOpenOutput))
-		);
+		const provider = new FakeStoryModuleProvider([
+			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput))
+		]);
 		const result = await runUseCase(provider, {
 			...defaultForgeRequest,
 			selectedMechanisms: [
@@ -199,6 +217,7 @@ describe('run live story studio', () => {
 		expect(result.success).toBe(true);
 		if (result.success) {
 			expect(artifactById(result.data.artifacts, 'cold-open-lab').status).toBe('accepted');
+			expect(artifactById(result.data.artifacts, 'obsession-graph').status).toBe('accepted');
 			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').status).toBe('locked');
 			expect(artifactById(result.data.artifacts, 'binge-debt-ledger').nextAction).toMatchObject({
 				label: 'Select binge debt ledger'
@@ -214,12 +233,15 @@ describe('run live story studio', () => {
 			expect(artifactById(result.data.artifacts, 'council-review').status).toBe('locked');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 1,
+				accepted: 2,
 				failed: 0,
-				locked: 8
+				locked: 7
 			});
 		}
-		expect(provider.requests.map((request) => request.moduleId)).toEqual(['cold-open-lab']);
+		expect(provider.requests.map((request) => request.moduleId)).toEqual([
+			'cold-open-lab',
+			'obsession-graph'
+		]);
 	});
 
 	it('does not call the provider when a saved step mechanism is deselected', async () => {
@@ -253,13 +275,18 @@ describe('run live story studio', () => {
 		expect(provider.requests).toHaveLength(0);
 	});
 
-	it('locks all live modules without provider calls when no live mechanisms are selected', async () => {
+	it('does not call a provider when the selected live module is still waiting on a cold open', async () => {
 		const provider = new FakeStoryModuleProvider(
 			providerSuccess(JSON.stringify(validColdOpenOutput))
 		);
 		const result = await runUseCase(provider, {
 			...defaultForgeRequest,
-			selectedMechanisms: ['retention-black-box', 'desire-lattice', 'audio-mouthfeel', 'serial-dna']
+			selectedMechanisms: [
+				'retention-black-box',
+				'audio-mouthfeel',
+				'serial-dna',
+				'binge-debt-ledger'
+			]
 		});
 
 		expect(result.success).toBe(true);
@@ -319,6 +346,7 @@ describe('run live story studio', () => {
 	it('surfaces binge-debt provider failure as a failed artifact without fixture fallback', async () => {
 		const provider = new FakeStoryModuleProvider([
 			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerFailure('PROVIDER_TIMEOUT', 'The fake provider timed out.')
 		]);
 		const result = await runUseCase(provider);
@@ -332,13 +360,14 @@ describe('run live story studio', () => {
 			expect(bingeDebt.issues.map((issue) => issue.code)).toContain('PROVIDER_TIMEOUT');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 1,
+				accepted: 2,
 				failed: 1,
-				locked: 7
+				locked: 6
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
 			'cold-open-lab',
+			'obsession-graph',
 			'binge-debt-ledger'
 		]);
 	});
@@ -346,6 +375,7 @@ describe('run live story studio', () => {
 	it('surfaces cliffhanger provider failure as a failed artifact without fixture fallback', async () => {
 		const provider = new FakeStoryModuleProvider([
 			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
 			providerFailure('PROSE_QUALITY_REJECTION', 'The fake provider produced a fake cliffhanger.')
 		]);
@@ -360,13 +390,14 @@ describe('run live story studio', () => {
 			expect(cliffhanger.issues.map((issue) => issue.code)).toContain('PROSE_QUALITY_REJECTION');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 2,
+				accepted: 3,
 				failed: 1,
-				locked: 6
+				locked: 5
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
 			'cold-open-lab',
+			'obsession-graph',
 			'binge-debt-ledger',
 			'cliffhanger-futures'
 		]);
@@ -375,6 +406,7 @@ describe('run live story studio', () => {
 	it('surfaces trope provider failure as a failed artifact without fixture fallback', async () => {
 		const provider = new FakeStoryModuleProvider([
 			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
 			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
 			providerFailure('SCHEMA_VALIDATION_FAILED', 'The fake provider returned a weak trope.')
@@ -390,13 +422,14 @@ describe('run live story studio', () => {
 			expect(trope.issues.map((issue) => issue.code)).toContain('SCHEMA_VALIDATION_FAILED');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 3,
+				accepted: 4,
 				failed: 1,
-				locked: 5
+				locked: 4
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
 			'cold-open-lab',
+			'obsession-graph',
 			'binge-debt-ledger',
 			'cliffhanger-futures',
 			'trope-mutation-lab'
@@ -406,6 +439,7 @@ describe('run live story studio', () => {
 	it('surfaces council provider failure as a failed artifact without fixture fallback', async () => {
 		const provider = new FakeStoryModuleProvider([
 			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerSuccess(JSON.stringify(obsessionGraphFixtureOutput)),
 			providerSuccess(JSON.stringify(validBingeDebtLedgerOutput)),
 			providerSuccess(JSON.stringify(validCliffhangerFuturesOutput)),
 			providerSuccess(JSON.stringify(validTropeMutationLabOutput)),
@@ -422,13 +456,14 @@ describe('run live story studio', () => {
 			expect(council.issues.map((issue) => issue.code)).toContain('PROVIDER_TIMEOUT');
 			expectNotShippedCards(result.data.artifacts);
 			expect(result.data.qualitySummary).toMatchObject({
-				accepted: 4,
+				accepted: 5,
 				failed: 1,
-				locked: 4
+				locked: 3
 			});
 		}
 		expect(provider.requests.map((request) => request.moduleId)).toEqual([
 			'cold-open-lab',
+			'obsession-graph',
 			'binge-debt-ledger',
 			'cliffhanger-futures',
 			'trope-mutation-lab',
@@ -448,7 +483,12 @@ describe('run live story studio', () => {
 			provider,
 			registry,
 			{ now: () => new Date(requestedAt) }
-		).run(defaultForgeRequest);
+		).run({
+			...defaultForgeRequest,
+			selectedMechanisms: defaultForgeRequest.selectedMechanisms.filter(
+				(id) => id !== 'desire-lattice'
+			)
+		});
 
 		expect(result.success).toBe(true);
 		if (result.success) {
@@ -486,12 +526,20 @@ describe('run live story studio', () => {
 			{
 				now: () => new Date('2026-12-13T18:00:00.000Z')
 			}
-		).run(defaultForgeRequest, {
-			requestId: 'submission-1',
-			lane: pinnedBrief.id,
-			versionId: pinnedBrief.versionId,
-			brief: pinnedBrief
-		});
+		).run(
+			{
+				...defaultForgeRequest,
+				selectedMechanisms: defaultForgeRequest.selectedMechanisms.filter(
+					(id) => id !== 'desire-lattice'
+				)
+			},
+			{
+				requestId: 'submission-1',
+				lane: pinnedBrief.id,
+				versionId: pinnedBrief.versionId,
+				brief: pinnedBrief
+			}
+		);
 
 		expect(result.success).toBe(true);
 		if (!result.success) return;
@@ -509,6 +557,85 @@ describe('run live story studio', () => {
 		expect(
 			artifactById(result.data.artifacts, 'cold-open-lab').provenance?.sourceContestBriefVersion
 		).toBe('pin-under-test');
+	});
+
+	it('turns an obsession graph provider failure into a failed step and leaves the other steps pending', async () => {
+		const provider = new FakeStoryModuleProvider([
+			providerSuccess(JSON.stringify(validColdOpenOutput)),
+			providerFailure('PROVIDER_UNAVAILABLE', 'The obsession graph provider failed.')
+		]);
+		const research = new InMemoryContestResearchRepository();
+		const studio = new RunLiveStoryStudio(
+			research,
+			provider,
+			createStoryModuleRegistry(defaultStoryModules),
+			{
+				now: () => new Date(requestedAt),
+				nowMs: () => new Date(requestedAt).getTime()
+			}
+		);
+		const quota = new InMemoryAccessQuota();
+		const runs = new InMemoryStoryRun();
+		const userId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
+		const started = await startStoryRun({
+			identity: { status: 'signed-in', userId },
+			clientAddress: undefined,
+			deniedAttemptKey: 'denied',
+			verifyAccessCode: () => undefined,
+			quota: { port: quota },
+			briefs: { port: new InMemoryContestBriefStore() },
+			runs: { port: runs },
+			request: defaultForgeRequest,
+			modelId: 'grok-4.7',
+			provider: 'xai',
+			submissionKey: randomUUID(),
+			now: new Date(requestedAt)
+		});
+		if (!started.ok || !started.exposed) {
+			throw new Error(started.ok ? 'missing stored run' : started.failure.error.message);
+		}
+
+		const advanced = await advanceStoryRun({
+			runs,
+			runId: started.run.id,
+			userId,
+			presentedToken: started.cookieToken ?? null,
+			budget: { maxRunDurationMs: 285_000, minimumRemainingMs: 70_000 },
+			nowMs: () => new Date(requestedAt).getTime(),
+			runStep: ({ run, stepId, budgetStartedAtMs }) =>
+				studio.runSavedStep({
+					artifactId: stepId,
+					request: run.request,
+					brief: run.brief,
+					artifacts: run.steps.map((step) => step.artifact),
+					budgetStartedAtMs
+				})
+		});
+
+		expect(advanced.ok).toBe(true);
+		if (!advanced.ok) return;
+		const graph = advanced.run.steps.find((step) => step.id === 'obsession-graph');
+		expect(graph?.status).toBe('failed');
+		expect(graph?.artifact.result?.output).toBeUndefined();
+		expect(graph?.artifact.summary).not.toContain('erasure');
+		for (const id of [
+			'binge-debt-ledger',
+			'cliffhanger-futures',
+			'trope-mutation-lab',
+			'council-review'
+		] as const) {
+			expect(advanced.run.steps.find((step) => step.id === id)?.status).toBe('pending');
+		}
+		expect(provider.requests.map((request) => request.moduleId)).toEqual([
+			'cold-open-lab',
+			'obsession-graph'
+		]);
+		expect(provider.requests).toHaveLength(2);
+		expect(JSON.stringify(provider.requests[1]?.input)).not.toContain('coldOpen');
+		expect(provider.requests[1]?.input.emotionalPromise).toBe(
+			defaultForgeRequest.seed.emotionalPromise
+		);
+		expect(provider.requests[1]?.input.tabooLever).toBe(defaultForgeRequest.seed.tabooLever);
 	});
 });
 

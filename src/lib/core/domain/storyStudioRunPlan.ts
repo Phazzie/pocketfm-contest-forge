@@ -35,7 +35,7 @@ export const storyStudioRunPlan: readonly StoryStudioRunPlanStep[] = [
 		wave: 1,
 		dependsOn: [],
 		usesWhenAccepted: [],
-		availability: 'not-shipped'
+		availability: 'live'
 	},
 	{
 		id: 'binge-debt-ledger',

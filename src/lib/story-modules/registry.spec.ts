@@ -13,6 +13,7 @@ describe('story module registry', () => {
 
 		expect(ids).toEqual([
 			'cold-open-lab',
+			'obsession-graph',
 			'cliffhanger-futures',
 			'binge-debt-ledger',
 			'trope-mutation-lab',

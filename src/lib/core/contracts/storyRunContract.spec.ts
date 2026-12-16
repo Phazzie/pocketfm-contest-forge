@@ -29,8 +29,8 @@ describe('story run contract', () => {
 		const byId = new Map(steps.map((step) => [step.id, step]));
 
 		expect(byId.get('obsession-graph')).toMatchObject({
-			status: 'locked',
-			artifact: { availability: 'not-shipped', status: 'locked' }
+			status: 'pending',
+			artifact: { availability: 'live', status: 'locked' }
 		});
 		expect(byId.get('drop-off-simulator')?.status).toBe('locked');
 		expect(byId.get('ear-test')?.status).toBe('locked');
@@ -48,11 +48,22 @@ describe('story run contract', () => {
 
 	it('treats only pending live steps with accepted dependencies as ready', () => {
 		const steps = createInitialStoryRunSteps(defaultForgeRequest, storyStudioRunPlan);
-		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan)).toEqual(['cold-open-lab']);
+		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan)).toEqual([
+			'cold-open-lab',
+			'obsession-graph'
+		]);
 
 		const coldOpen = steps.find((step) => step.id === 'cold-open-lab');
 		if (!coldOpen) throw new Error('missing cold open');
 		coldOpen.status = 'accepted';
+		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan)).toEqual([
+			'obsession-graph',
+			'binge-debt-ledger'
+		]);
+
+		const graph = steps.find((step) => step.id === 'obsession-graph');
+		if (!graph) throw new Error('missing obsession graph');
+		graph.status = 'accepted';
 		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan)).toEqual([
 			'binge-debt-ledger'
 		]);
@@ -68,14 +79,11 @@ describe('story run contract', () => {
 	});
 
 	it('can lease two ready steps when neither is waiting on the other', () => {
-		const plan = storyStudioRunPlan.map((step) =>
-			step.id === 'binge-debt-ledger' ? { ...step, dependsOn: [] } : step
-		);
-		const steps = createInitialStoryRunSteps(defaultForgeRequest, plan);
+		const steps = createInitialStoryRunSteps(defaultForgeRequest, storyStudioRunPlan);
 
-		expect(readyStoryRunStepIds(sampleRun(steps), plan)).toEqual([
+		expect(readyStoryRunStepIds(sampleRun(steps), storyStudioRunPlan)).toEqual([
 			'cold-open-lab',
-			'binge-debt-ledger'
+			'obsession-graph'
 		]);
 	});
 

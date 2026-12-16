@@ -38,10 +38,12 @@ provider diagnostics in provenance/tracking events. Keeping this service separat
 diagnostics and repair policy from leaking into fixture/demo module implementations.
 
 `src/lib/application/runLiveStoryStudio.ts` is the production live use case. It validates a
-`ForgeRequest`, resolves the contest brief, builds story state, and runs the five live story modules
+`ForgeRequest`, resolves the contest brief, builds story state, and runs the live story modules
 through `LiveModuleExecutor` in the order declared by `src/lib/core/domain/storyStudioRunPlan.ts`.
-That plan also places four unshipped steps beside the chain. Those steps return locked cards and do
-not call a provider. The use case returns a `StoryStudioResponse` with accepted, failed, rejected,
+The obsession graph is one of those live modules. It needs the seed and the pinned brief, and it
+does not read a cold open. The plan also places three unshipped steps beside the chain: drop-off
+simulator, ear test, and repeatable ritual. Those steps return locked cards and do not call a
+provider. The use case returns a `StoryStudioResponse` with accepted, failed, rejected,
 or locked artifacts. The Svelte page submits to `runLiveStudio`. The route asks `IdentityPort` who is signed in.
 `src/lib/adapters/auth/supabaseAuthGateway.ts` is the only module that imports Supabase Auth. When
 `SUPABASE_URL` and `SUPABASE_ANON_KEY` are both unset, the port reports login as unconfigured, the

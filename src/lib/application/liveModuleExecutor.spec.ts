@@ -24,6 +24,15 @@ import type { ColdOpenLabOutput } from '#lib/story-modules/modules/cold-open-lab
 import { coldOpenLabFixtureInput } from '#lib/story-modules/modules/cold-open-lab/fixtures.js';
 import { coldOpenLabModule } from '#lib/story-modules/modules/cold-open-lab/module.js';
 import {
+	obsessionGraphFixtureInput,
+	obsessionGraphFixtureOutput
+} from '#lib/story-modules/modules/obsession-graph/fixtures.js';
+import { obsessionGraphModule } from '#lib/story-modules/modules/obsession-graph/module.js';
+import {
+	buildObsessionGraphProviderInput,
+	buildObsessionGraphProviderMessages
+} from '#lib/story-modules/modules/obsession-graph/prompts.js';
+import {
 	buildColdOpenLabProviderInput,
 	buildColdOpenLabProviderMessages
 } from '#lib/story-modules/modules/cold-open-lab/prompts.js';
@@ -250,6 +259,11 @@ describe('live module executor', () => {
 	it('keeps the current accepted module fixtures accepted by the shared rubric', () => {
 		const accepted = [
 			{ moduleId: 'cold-open-lab', output: validColdOpenOutput, protagonistName: 'Mara Vey' },
+			{
+				moduleId: 'obsession-graph',
+				output: obsessionGraphFixtureOutput,
+				protagonistName: 'Mara Vey'
+			},
 			{ moduleId: 'binge-debt-ledger', output: validBingeDebtLedgerOutput },
 			{ moduleId: 'cliffhanger-futures', output: cliffhangerFuturesFixtureOutput },
 			{ moduleId: 'trope-mutation-lab', output: tropeMutationLabFixtureOutput },
@@ -281,6 +295,17 @@ describe('live module executor', () => {
 					}))
 				},
 				run: runColdOpen
+			},
+			{
+				moduleId: 'obsession-graph',
+				output: {
+					...obsessionGraphFixtureOutput,
+					variants: obsessionGraphFixtureOutput.variants.map((variant) => ({
+						...variant,
+						text: unspeakable(variant.text)
+					}))
+				},
+				run: runObsessionGraph
 			},
 			{
 				moduleId: 'binge-debt-ledger',
@@ -324,6 +349,7 @@ describe('live module executor', () => {
 
 		expect(cases.map((item) => item.moduleId)).toEqual([
 			'cold-open-lab',
+			'obsession-graph',
 			'binge-debt-ledger',
 			'cliffhanger-futures',
 			'trope-mutation-lab',
@@ -731,6 +757,20 @@ describe('live module executor', () => {
 		expect(result.provenance.provider).toBe('none');
 	});
 });
+
+async function runObsessionGraph(provider: StoryModuleProvider, config?: LiveModuleExecutorConfig) {
+	const context = {
+		...createModuleFixtureContext(obsessionGraphFixtureInput),
+		mode: 'live' as const
+	};
+
+	return new LiveModuleExecutor(provider, config).run({
+		module: obsessionGraphModule,
+		context,
+		messages: buildObsessionGraphProviderMessages(obsessionGraphFixtureInput),
+		providerInput: buildObsessionGraphProviderInput(obsessionGraphFixtureInput)
+	});
+}
 
 async function runColdOpen(provider: StoryModuleProvider, config?: LiveModuleExecutorConfig) {
 	const context = {
