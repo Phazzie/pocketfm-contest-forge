@@ -281,7 +281,12 @@ rules.
 
 Contest freshness is contract-backed rather than a UI string. Curated briefs carry `retrievedAt`,
 `staleAfter`, and a source warning; `StoryStudioRun.contestFreshness` derives `fresh`, `stale`, or
-`unknown` from those dates and keeps stale warnings visible while still allowing a live run.
+`unknown` from those dates and keeps stale warnings visible while still allowing a live run. A
+refresh fetches only an allowlisted official Pocket FM page and stores a new version only when the
+claim quotes text from that page. A failed fetch keeps the pinned brief the model already has,
+including its rules, source confidence, freshness, and the instruction not to invent a deadline or
+a prize. Filed official text is source `filing`. It is not a live fetch. A saved run keeps the
+brief version it pinned, and the next run pins whatever version is current.
 
 ## Provider Tracking
 

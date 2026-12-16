@@ -59,6 +59,12 @@ The hourly quota used the client address. Once sign-in is configured, a missing 
 
 Decision: `IdentityPort` returns a user id, or it says login is unconfigured, misconfigured, signed out, or unavailable. Only the unconfigured state keeps the access code and the address. The Supabase Auth adapter is the only module that talks to Supabase Auth. Story storage stays ordinary Postgres and is not part of the login slice.
 
+## A Failed Fetch Is Not a New Brief
+
+A refresh that cannot read the official page, or that reads a page which does not contain the claimed sentence, has nothing new to publish. Replacing the seed with a guessed prize or a guessed deadline would look like research. Filing text a person already has is a different act from fetching it.
+
+Decision: fetch only an allowlisted official Pocket FM page. Add a version only when the claim quotes text from that page. On failure, keep the previous brief, label it stale, and record the failure. A filed URL, date, and official text become a version labeled `filing`, not `live-research`. A saved run keeps the brief it pinned.
+
 ## Scaffolding Prevents Architecture Drift
 
 Copying a module by hand invites missing prompts, fixtures, docs, or fail-closed behavior.

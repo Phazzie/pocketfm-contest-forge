@@ -5,8 +5,14 @@ import type { ContestBrief, ContestGenre } from '#lib/core/contracts/contestForg
 import { isContestGenre } from '#lib/core/contracts/contestForgeContract.js';
 import { parseContestBrief } from '#lib/core/contracts/contestBriefStoreContract.js';
 import type {
+	ContestBriefCurrentResult,
 	ContestBriefPin,
 	ContestBriefPinRequest,
+	ContestBriefReadAttemptsResult,
+	ContestBriefRecordAttemptResult,
+	ContestBriefRefreshAttempt,
+	ContestBriefRefreshOutcome,
+	ContestBriefSaveVersionResult,
 	ContestBriefStoreResult
 } from '#lib/core/contracts/contestBriefStoreContract.js';
 import type {
@@ -47,10 +53,24 @@ CREATE TABLE IF NOT EXISTS contest_brief_pins (
 )
 `.trim();
 
+export const ensureContestBriefRefreshAttemptSchemaStatement = `
+CREATE TABLE IF NOT EXISTS contest_brief_refresh_attempts (
+  attempt_id text PRIMARY KEY,
+  lane text NOT NULL,
+  url text NOT NULL,
+  outcome text NOT NULL,
+  kept_version_id text NOT NULL,
+  body_hash text,
+  detail text NOT NULL,
+  recorded_at timestamptz NOT NULL
+)
+`.trim();
+
 export const ensureContestBriefSchemaStatements = [
 	ensureContestBriefVersionSchemaStatement,
 	ensureContestBriefCurrentIndexStatement,
-	ensureContestBriefPinSchemaStatement
+	ensureContestBriefPinSchemaStatement,
+	ensureContestBriefRefreshAttemptSchemaStatement
 ];
 
 export const selectCurrentContestBriefStatement = `
@@ -82,6 +102,40 @@ VALUES ($1, $2, $3, clock_timestamp())
 ON CONFLICT (request_id) DO UPDATE
 SET pinned_at = contest_brief_pins.pinned_at
 RETURNING request_id, lane, version_id
+`.trim();
+
+export const insertContestBriefVersionStatement = `
+INSERT INTO contest_brief_versions (
+  lane, version_id, brief, sources, retrieved_at, stale_after, is_current
+)
+VALUES ($1, $2, $3::jsonb, $4::jsonb, $5::timestamptz, $6::timestamptz, false)
+ON CONFLICT (lane, version_id) DO NOTHING
+RETURNING version_id
+`.trim();
+
+// One statement leaves exactly one current row. The partial unique index is
+// checked after the statement, so the previous current row can turn false in
+// the same update that marks the new row true.
+export const activateContestBriefVersionStatement = `
+UPDATE contest_brief_versions
+SET is_current = (version_id = $2)
+WHERE lane = $1
+`.trim();
+
+export const insertContestBriefRefreshAttemptStatement = `
+INSERT INTO contest_brief_refresh_attempts (
+  attempt_id, lane, url, outcome, kept_version_id, body_hash, detail, recorded_at
+)
+VALUES ($1, $2, $3, $4, $5, $6, $7, $8::timestamptz)
+ON CONFLICT (attempt_id) DO NOTHING
+RETURNING attempt_id, lane, url, outcome, kept_version_id, body_hash, detail, recorded_at
+`.trim();
+
+export const selectContestBriefRefreshAttemptsStatement = `
+SELECT attempt_id, lane, url, outcome, kept_version_id, body_hash, detail, recorded_at
+FROM contest_brief_refresh_attempts
+WHERE lane = $1
+ORDER BY recorded_at ASC, attempt_id ASC
 `.trim();
 
 export const selectContestBriefPinStatement = `
@@ -156,6 +210,40 @@ export class PostgresContestBriefStore implements ContestBriefStorePort {
 			} catch (retryError) {
 				return unreachable(retryError);
 			}
+		}
+	}
+
+	async readCurrent(lane: ContestGenre): Promise<ContestBriefCurrentResult> {
+		try {
+			return await this.queryThroughSchema(() => this.currentResult(lane));
+		} catch (error) {
+			return unreachable(error);
+		}
+	}
+
+	async saveVersion(brief: ContestBrief): Promise<ContestBriefSaveVersionResult> {
+		try {
+			return await this.queryThroughSchema(() => this.writeVersion(brief));
+		} catch (error) {
+			return unreachable(error);
+		}
+	}
+
+	async recordRefreshAttempt(
+		attempt: ContestBriefRefreshAttempt
+	): Promise<ContestBriefRecordAttemptResult> {
+		try {
+			return await this.queryThroughSchema(() => this.writeAttempt(attempt));
+		} catch (error) {
+			return unreachable(error);
+		}
+	}
+
+	async readRefreshAttempts(lane: ContestGenre): Promise<ContestBriefReadAttemptsResult> {
+		try {
+			return await this.queryThroughSchema(() => this.readAttempts(lane));
+		} catch (error) {
+			return unreachable(error);
 		}
 	}
 
@@ -249,6 +337,85 @@ export class PostgresContestBriefStore implements ContestBriefStorePort {
 		return pinIdentityFromRow(result.rows[0]);
 	}
 
+	private async currentResult(lane: ContestGenre): Promise<ContestBriefCurrentResult> {
+		const current = await this.currentOrSeed(lane);
+		if (!current) return { status: 'missing' };
+		return { status: 'current', brief: current.brief };
+	}
+
+	private async writeVersion(brief: ContestBrief): Promise<ContestBriefSaveVersionResult> {
+		const inserted = await this.client.query(insertContestBriefVersionStatement, [
+			brief.id,
+			brief.versionId,
+			JSON.stringify(brief),
+			JSON.stringify(brief.evidence),
+			brief.freshness.retrievedAt,
+			brief.freshness.staleAfter
+		]);
+		if (inserted.rows.length === 0) {
+			const current = await this.selectCurrent(brief.id);
+			if (!current) return unreachable(new Error('Current contest brief disappeared during save.'));
+			return { status: 'unchanged', brief: current.brief };
+		}
+
+		try {
+			await this.client.query(activateContestBriefVersionStatement, [brief.id, brief.versionId]);
+		} catch (error) {
+			if (!isUniqueViolation(error)) throw error;
+		}
+
+		const stored = await this.selectVersion(brief.id, brief.versionId);
+		if (!stored) return unreachable(new Error('Saved contest brief version is missing.'));
+		return { status: 'saved', brief: stored.brief };
+	}
+
+	private async writeAttempt(
+		attempt: ContestBriefRefreshAttempt
+	): Promise<ContestBriefRecordAttemptResult> {
+		const result = await this.client.query(insertContestBriefRefreshAttemptStatement, [
+			attempt.attemptId,
+			attempt.lane,
+			attempt.url,
+			attempt.outcome,
+			attempt.keptVersionId,
+			attempt.bodyHash,
+			attempt.detail,
+			attempt.recordedAt
+		]);
+		const inserted = result.rows.length === 1 ? attemptFromRow(result.rows[0]) : undefined;
+		if (inserted) return { status: 'recorded', attempt: inserted };
+
+		const listed = await this.readAttempts(attempt.lane);
+		const stored = listed.attempts.find((item) => item.attemptId === attempt.attemptId);
+		if (!stored) return unreachable(new Error('Contest brief refresh attempt returned no row.'));
+		return { status: 'recorded', attempt: stored };
+	}
+
+	private async readAttempts(
+		lane: ContestGenre
+	): Promise<Extract<ContestBriefReadAttemptsResult, { status: 'recorded' }>> {
+		const result = await this.client.query(selectContestBriefRefreshAttemptsStatement, [lane]);
+		const attempts: ContestBriefRefreshAttempt[] = [];
+		for (const row of result.rows) {
+			const attempt = attemptFromRow(row);
+			if (!attempt || attempt.lane !== lane) {
+				throw new Error('Stored contest brief refresh attempt did not match the contract.');
+			}
+			attempts.push(attempt);
+		}
+		return { status: 'recorded', attempts };
+	}
+
+	private async queryThroughSchema<T>(run: () => Promise<T>): Promise<T> {
+		try {
+			return await run();
+		} catch (error) {
+			if (!isUndefinedTable(error)) throw error;
+			await this.ensureSchema();
+			return await run();
+		}
+	}
+
 	private async ensureSchema(): Promise<void> {
 		for (const statement of ensureContestBriefSchemaStatements) {
 			try {
@@ -309,6 +476,55 @@ function pinFromRow(value: unknown): ContestBriefPin | undefined {
 		versionId: stored.versionId,
 		brief: stored.brief
 	};
+}
+
+function attemptFromRow(value: unknown): ContestBriefRefreshAttempt | undefined {
+	if (!isRecord(value)) return undefined;
+	const attemptId = nonEmptyString(value.attempt_id);
+	const lane = nonEmptyString(value.lane);
+	const url = nonEmptyString(value.url);
+	const outcome = nonEmptyString(value.outcome);
+	const keptVersionId = nonEmptyString(value.kept_version_id);
+	const detail = nonEmptyString(value.detail);
+	const recordedAt = instantText(value.recorded_at);
+	const bodyHash = value.body_hash === null ? null : nonEmptyString(value.body_hash);
+	if (
+		!attemptId ||
+		!lane ||
+		!isContestGenre(lane) ||
+		!url ||
+		!outcome ||
+		!isRefreshOutcome(outcome) ||
+		!keptVersionId ||
+		!detail ||
+		!recordedAt ||
+		bodyHash === undefined
+	) {
+		return undefined;
+	}
+
+	return {
+		attemptId,
+		lane,
+		url,
+		outcome,
+		keptVersionId,
+		bodyHash,
+		detail,
+		recordedAt
+	};
+}
+
+function isRefreshOutcome(value: string): value is ContestBriefRefreshOutcome {
+	return value === 'version' || value === 'unchanged' || value === 'rejected' || value === 'failed';
+}
+
+function instantText(value: unknown): string | undefined {
+	if (value instanceof Date && Number.isFinite(value.getTime())) return value.toISOString();
+	if (typeof value === 'string' && Number.isFinite(Date.parse(value))) {
+		return new Date(value).toISOString();
+	}
+	return undefined;
 }
 
 function pinIdentityFromRow(value: unknown): StoredPinIdentity | undefined {

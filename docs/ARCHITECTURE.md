@@ -59,8 +59,13 @@ version id and that staleness. The pinned id is stored on the saved run. Startin
 then returns without calling a model. A later request leases ready steps, runs at most one wave
 through `RunLiveStoryStudio.runSavedStep`, and saves the result only while the lease is still held.
 Opening the run does not charge quota. Private env values
-are passed to the provider adapter without exposing them to the browser. This slice does not fetch
-or refresh a brief.
+are passed to the provider adapter without exposing them to the browser. A refresh fetches only an
+allowlisted official Pocket FM page. It adds a version only when the claim quotes text that was in
+that page. A failed fetch keeps the previous brief, including `seed-2026-05-29` when that version is
+still current, labels it stale, and records the failure. A person can file official text with a URL
+and a date. That version is a filing, not a live fetch. A saved run keeps the brief it pinned. A
+later refresh does not rewrite it. The next run pins the current version. The route is still the
+only place that wires adapters, and this slice does not add a studio form for the filing.
 
 Live story state is built from the seed and from accepted module output. It does not invent an
 antagonist or a crown plot. Fields the seed does not supply stay unknown. The model input for each

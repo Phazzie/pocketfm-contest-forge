@@ -6,12 +6,19 @@ import { describe, expect, it } from 'vitest';
 import type { PostgresQueryClient } from '#lib/adapters/persistence/postgresAccessQuota.js';
 import {
 	PostgresContestBriefStore,
+	activateContestBriefVersionStatement,
 	ensureContestBriefSchemaStatements,
 	insertContestBriefPinStatement,
+	insertContestBriefRefreshAttemptStatement,
 	insertContestBriefSeedStatement,
+	insertContestBriefVersionStatement,
 	postgresContestBriefStoreFromEnv,
+	selectContestBriefRefreshAttemptsStatement,
+	selectContestBriefVersionStatement,
 	selectCurrentContestBriefStatement
 } from '#lib/adapters/persistence/postgresContestBriefStore.js';
+import { fileOfficialContestText } from '#lib/application/fileOfficialContestText.js';
+import { refreshContestBrief } from '#lib/application/refreshContestBrief.js';
 import { contestBriefs, contestBriefSeedVersionId } from '#lib/core/domain/contestResearch.js';
 
 const srcRoot = path.resolve(import.meta.dirname, '../../..');
@@ -22,7 +29,11 @@ describe('postgres contest brief store', () => {
 			...ensureContestBriefSchemaStatements,
 			selectCurrentContestBriefStatement,
 			insertContestBriefSeedStatement,
-			insertContestBriefPinStatement
+			insertContestBriefPinStatement,
+			insertContestBriefVersionStatement,
+			activateContestBriefVersionStatement,
+			insertContestBriefRefreshAttemptStatement,
+			selectContestBriefRefreshAttemptsStatement
 		]) {
 			expect(statement).not.toContain(';');
 		}
@@ -38,6 +49,14 @@ describe('postgres contest brief store', () => {
 		expect(selectCurrentContestBriefStatement).toContain('WHERE lane = $1 AND is_current');
 		expect(ensureContestBriefSchemaStatements.join('\n')).toContain('contest_brief_versions');
 		expect(ensureContestBriefSchemaStatements.join('\n')).toContain('contest_brief_pins');
+		expect(ensureContestBriefSchemaStatements.join('\n')).toContain(
+			'contest_brief_refresh_attempts'
+		);
+		expect(insertContestBriefVersionStatement).toContain(
+			'ON CONFLICT (lane, version_id) DO NOTHING'
+		);
+		expect(insertContestBriefVersionStatement).toContain('false');
+		expect(activateContestBriefVersionStatement).toContain('SET is_current = (version_id = $2)');
 	});
 
 	it('seeds the May 29 briefs and pins the current version id', async () => {
@@ -337,6 +356,56 @@ describe('postgres contest brief store', () => {
 		});
 	});
 
+	it('records a failed fetch on the seed and stores a filing without labeling it a live fetch', async () => {
+		const tables = scriptedBriefTables();
+		const store = new PostgresContestBriefStore(tables.client);
+		const now = new Date('2026-12-15T15:00:00.000Z');
+
+		const failed = await refreshContestBrief({
+			store,
+			lane: 'medieval-fantasy',
+			url: 'https://www.pocket-fm-writers.com/contests/medieval',
+			sentence: 'The medieval fantasy pilot must end on a spoken reversal.',
+			fetchPage: async () => ({ status: 'failed', reason: 'timeout' }),
+			now
+		});
+
+		expect(failed).toMatchObject({
+			status: 'kept',
+			brief: { versionId: contestBriefSeedVersionId },
+			attempt: { outcome: 'failed', keptVersionId: contestBriefSeedVersionId, detail: 'timeout' }
+		});
+		expect(tables.statements).not.toContain(insertContestBriefVersionStatement);
+
+		const filed = await fileOfficialContestText({
+			store,
+			lane: 'medieval-fantasy',
+			officialText: 'Writers must submit a nine-minute audio pilot.',
+			url: 'https://www.pocket-fm-writers.com/contests/medieval',
+			filedOn: '2026-12-01',
+			now
+		});
+
+		expect(filed).toMatchObject({
+			status: 'filed',
+			brief: {
+				acquisition: 'filing',
+				freshness: { source: 'filing', retrievedAt: '2026-12-01T00:00:00.000Z' }
+			}
+		});
+		if (filed.status !== 'filed') return;
+		expect(filed.brief.freshness.source).not.toBe('live-research');
+		await expect(store.readCurrent('medieval-fantasy')).resolves.toMatchObject({
+			status: 'current',
+			brief: { versionId: filed.brief.versionId, acquisition: 'filing' }
+		});
+		await expect(store.readRefreshAttempts('medieval-fantasy')).resolves.toMatchObject({
+			status: 'recorded',
+			attempts: [{ outcome: 'failed', keptVersionId: contestBriefSeedVersionId }]
+		});
+		expect(tables.versions.some((row) => row.version_id === contestBriefSeedVersionId)).toBe(true);
+	});
+
 	it('is one of the only application sources that speaks SQL', () => {
 		const allowed = new Set([
 			path.join(srcRoot, 'lib', 'adapters', 'persistence', 'postgresAccessQuota.ts'),
@@ -362,6 +431,78 @@ describe('postgres contest brief store', () => {
 		expect(offenders).toEqual([]);
 	});
 });
+
+function scriptedBriefTables() {
+	const versions: Record<string, unknown>[] = [];
+	const attempts: Record<string, unknown>[] = [];
+	const statements: string[] = [];
+	const client: PostgresQueryClient = {
+		async query(statement, parameters) {
+			statements.push(statement);
+			if (
+				statement === insertContestBriefSeedStatement ||
+				statement === insertContestBriefVersionStatement
+			) {
+				const [lane, versionId, brief, sources, retrievedAt, staleAfter] = parameters;
+				const existing = versions.find((row) => row.lane === lane && row.version_id === versionId);
+				if (existing) return { rows: [] };
+				const row = {
+					lane,
+					version_id: versionId,
+					brief,
+					sources,
+					retrieved_at: retrievedAt,
+					stale_after: staleAfter,
+					is_current: statement === insertContestBriefSeedStatement
+				};
+				versions.push(row);
+				return statement === insertContestBriefVersionStatement
+					? { rows: [{ version_id: versionId }] }
+					: { rows: [] };
+			}
+			if (statement === activateContestBriefVersionStatement) {
+				const [lane, versionId] = parameters;
+				for (const row of versions) {
+					if (row.lane === lane) row.is_current = row.version_id === versionId;
+				}
+				return { rows: [] };
+			}
+			if (statement === selectCurrentContestBriefStatement) {
+				const row = versions.find((item) => item.lane === parameters[0] && item.is_current);
+				return { rows: row ? [row] : [] };
+			}
+			if (statement === selectContestBriefVersionStatement) {
+				const row = versions.find(
+					(item) => item.lane === parameters[0] && item.version_id === parameters[1]
+				);
+				return { rows: row ? [row] : [] };
+			}
+			if (statement === insertContestBriefRefreshAttemptStatement) {
+				const [attemptId, lane, url, outcome, keptVersionId, bodyHash, detail, recordedAt] =
+					parameters;
+				const row = {
+					attempt_id: attemptId,
+					lane,
+					url,
+					outcome,
+					kept_version_id: keptVersionId,
+					body_hash: bodyHash,
+					detail,
+					recorded_at: recordedAt
+				};
+				attempts.push(row);
+				return { rows: [row] };
+			}
+			if (statement === selectContestBriefRefreshAttemptsStatement) {
+				return { rows: attempts.filter((item) => item.lane === parameters[0]) };
+			}
+			if (ensureContestBriefSchemaStatements.includes(statement)) return { rows: [] };
+			throw new Error(`Unexpected contest brief statement: ${statement.slice(0, 80)}`);
+		}
+	};
+
+	return { client, statements, versions };
+}
 
 function productionSourceFiles(directory: string): string[] {
 	const files: string[] = [];
