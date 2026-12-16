@@ -218,19 +218,21 @@ The adapter does not default a model id. A missing model fails closed before fet
 not call Anthropic and does not prove prose quality.
 
 `src/routes/+page.server.ts` exposes the production server-side live path through the
-`runLiveStudio` form action. It passes private env values into the provider selected by
-`STORY_AI_PROVIDER` on the server. When `SUPABASE_URL` and `SUPABASE_ANON_KEY` are both unset, the
+`runLiveStudio` and `advanceStoryRun` form actions. Advance passes private env values into the
+provider selected by the saved run's model on the server. When `SUPABASE_URL` and `SUPABASE_ANON_KEY` are both unset, the
 action still authorizes the request with `STORY_AI_ACCESS_CODE` and charges the three-runs-per-hour
 quota to the client address. When both are set, the action requires the signed-in user id from
 `IdentityPort` and charges that id. It does not fall back to the address, and it does not accept
 the access code in place of a session. The Supabase Auth adapter is the only code that calls
 Supabase Auth, and it uses `getUser()` so the id is checked with the auth server. Tests do not need
 live Supabase credentials. The route wires `AccessQuotaPort` to ordinary Postgres when
-`DATABASE_URL` is set. The same URL stores contest brief versions. After the quota charge, the action
-pins the current brief through `ContestBriefStorePort` and passes that pin into the live run. The
-action returns `QUOTA_STORE_UNAVAILABLE` or `BRIEF_STORE_UNAVAILABLE` and does not call a model when
-the URL is missing, when the client rejects the connection string while it is constructed, or when
-the quota or brief statement cannot be completed.
+`DATABASE_URL` is set. The same URL stores contest brief versions and saved runs. After the quota
+charge, the action pins the current brief through `ContestBriefStorePort`, writes the run, and
+returns without calling a model. A later advance request runs one wave. The action returns
+`QUOTA_STORE_UNAVAILABLE`, `BRIEF_STORE_UNAVAILABLE`, or `RUN_STORE_UNAVAILABLE` and does not call a
+model when the URL is missing or the run table is missing. A writer request does not create the run
+tables. It also fails when the client rejects the connection string while it is constructed, or when
+the quota, brief, or run statement cannot be completed.
 Construction runs inside that same failure boundary, so the submitted story stays on the form. The quota port returns an explicit unavailable result. Operators get the exception in the server log. The writer still sees the unavailable message. A missing client address does not charge the shared unknown-client key. Each form submission carries an idempotency key so a lost response does not charge the hour twice. The access code comparison uses a fixed-length SHA-256 digest and `timingSafeEqual`. Failed
 access-code attempts still use a per-process limiter. The action returns a `StoryStudioResponse`
 for the UI to render. Provider failures remain visible as failed or locked story artifacts; the
@@ -241,11 +243,13 @@ The production action also respects the writer's selected mechanisms before spen
 their matching mechanism is selected; otherwise their artifacts remain locked and no provider request is
 made for that module. `council-review` runs only after those four live artifacts are accepted.
 
-The run order is declared in `src/lib/core/domain/storyStudioRunPlan.ts`. The five live modules still
-run, in that plan's live order, inside one request. Obsession graph, drop-off simulator, ear test, and
-repeatable ritual are steps in the same plan and are not registered modules. Their cards stay locked
-and say the live module is not shipped yet. Selecting those buttons does not call a provider and does
-not fill the card with fixture prose. A not-shipped card does not block council review.
+The run order is declared in `src/lib/core/domain/storyStudioRunPlan.ts`. The first submit saves the
+run and does not call a model. Each later request advances at most two ready steps through
+`RunLiveStoryStudio.runSavedStep` and the existing live executor. Accepted steps are not run again.
+Obsession graph, drop-off simulator, ear test, and repeatable ritual stay locked steps and are not
+registered modules. Their cards say the live module is not shipped yet. Selecting those buttons does
+not call a provider and does not fill the card with fixture prose. A deselected live module stays
+locked and makes no provider call. A not-shipped card does not block council review.
 
 The route uses a deployment-specific budget for the full Story Studio chain. The SvelteKit Vercel
 adapter is configured with a 300-second function max duration, while the route's xAI transport

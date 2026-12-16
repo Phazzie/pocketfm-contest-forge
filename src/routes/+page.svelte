@@ -14,10 +14,13 @@
 	import type { StoryStudioResponse } from '#lib/core/contracts/storyStudioContract.js';
 	import type { ActionData, PageData } from './$types';
 	import { defaultLiveModelId } from '#lib/core/domain/liveModelCatalog.js';
+	import { chainAdvance } from './savedRunControls.js';
 	let { data, form }: { data: PageData; form?: ActionData } = $props();
 
 	const restoredDraft = untrack(() => data.studioDraft);
-	const defaultRequest = restoredDraft?.request ?? defaultForgeRequest;
+	const defaultRequest = untrack(
+		() => data.currentRunRequest ?? restoredDraft?.request ?? defaultForgeRequest
+	);
 	let selectedGenre = $state<ContestGenre>(defaultRequest.contestId);
 	let workingTitle = $state(defaultRequest.seed.workingTitle);
 	let protagonistName = $state(defaultRequest.seed.protagonistName);
@@ -28,7 +31,10 @@
 	let minutesPerEpisode = $state(defaultRequest.seed.minutesPerEpisode);
 	let riskLevel = $state<number>(defaultRequest.riskTolerance);
 	let selectedMechanisms = $state<MechanismId[]>([...defaultRequest.selectedMechanisms]);
-	let selectedModel = $state(restoredDraft?.storyAiModel ?? defaultLiveModelId);
+	let selectedModel = $state(
+		untrack(() => data.currentRunModel ?? restoredDraft?.storyAiModel ?? defaultLiveModelId)
+	);
+	let syncedRunId = $state(untrack(() => data.currentRunId ?? ''));
 	let liveAccessCode = $state(restoredDraft?.accessCode ?? '');
 	let isLiveSubmitting = $state(false);
 
@@ -65,9 +71,20 @@
 		if (formStudioDraft) {
 			syncDraft(formStudioDraft);
 			isLiveSubmitting = false;
-		} else if (submittedRequest) {
+			return;
+		}
+		if (submittedRequest) {
 			syncRequest(submittedRequest);
+			if (form && 'savedModel' in form && typeof form.savedModel === 'string') {
+				selectedModel = form.savedModel;
+			}
 			isLiveSubmitting = false;
+			return;
+		}
+		if (data.currentRunId && data.currentRunRequest && data.currentRunId !== syncedRunId) {
+			syncedRunId = data.currentRunId;
+			syncRequest(data.currentRunRequest);
+			if (data.currentRunModel) selectedModel = data.currentRunModel;
 		}
 	});
 
@@ -77,9 +94,37 @@
 	const selectedInitialStudioRun = $derived(
 		data.initialStudioRuns[selectedGenre] ?? data.initialStudioRun
 	);
-	const studioRun = $derived(storyStudio?.success ? storyStudio.data : selectedInitialStudioRun);
-	const studioError = $derived(storyStudio && !storyStudio.success ? storyStudio.error : null);
+	const failureRun = $derived(
+		form && 'savedRun' in form && form.savedRun && typeof form.savedRun === 'object'
+			? form.savedRun
+			: undefined
+	);
+	const savedStudio = $derived(
+		storyStudio?.success ? storyStudio.data : (failureRun ?? data.currentRun)
+	);
+	const displayedRunId = $derived(
+		form && 'runId' in form && typeof form.runId === 'string' ? form.runId : data.currentRunId
+	);
+	const studioRun = $derived(savedStudio ?? selectedInitialStudioRun);
+	const studioError = $derived(
+		storyStudio && !storyStudio.success
+			? storyStudio.error
+			: formStoryStudio && !formStoryStudio.success && failureRun
+				? formStoryStudio.error
+				: null
+	);
 	const quotaSubmissionId = $derived(nextQuotaSubmissionId ?? data.quotaSubmissionId);
+	const canContinue = $derived(
+		form && 'canContinue' in form ? form.canContinue === true : data.canContinue
+	);
+	const canDelete = $derived(
+		form && 'canDelete' in form ? form.canDelete === true : data.canDelete
+	);
+	const chainTicket = $derived(
+		form && 'chainAdvance' in form && form.chainAdvance === true && 'advanceTicket' in form
+			? String(form.advanceTicket ?? '')
+			: ''
+	);
 
 	function markLiveSubmit() {
 		isLiveSubmitting = true;
@@ -131,7 +176,46 @@
 			onSubmit={markLiveSubmit}
 		/>
 
-		<LiveRunPanel run={studioRun} {workingTitle} {logline} {isLiveSubmitting} {studioError} />
+		<div class="studio-column">
+			{#if data.libraryStatus === 'unavailable' && data.libraryMessage}
+				<p class="run-alert" role="alert">{data.libraryMessage}</p>
+			{/if}
+			{#if data.identity.status === 'signed-in' && data.savedRuns.length > 0}
+				<nav class="saved-runs" aria-label="Saved runs">
+					<h2>Saved runs</h2>
+					<ul>
+						{#each data.savedRuns as savedRun (savedRun.id)}
+							<li>
+								<a href={`?run=${savedRun.id}`}>{savedRun.workingTitle}</a>
+								<span>{savedRun.pinnedBriefVersionId}</span>
+							</li>
+						{/each}
+					</ul>
+				</nav>
+			{/if}
+			{#if canContinue || canDelete}
+				<div class="run-actions">
+					{#if canContinue}
+						<form
+							method="POST"
+							action="?/advanceStoryRun"
+							{@attach chainAdvance(chainTicket)}
+							onsubmit={markLiveSubmit}
+						>
+							<input type="hidden" name="runId" value={displayedRunId ?? ''} />
+							<button type="submit" disabled={isLiveSubmitting}>Continue</button>
+						</form>
+					{/if}
+					{#if canDelete}
+						<form method="POST" action="?/deleteStoryRun">
+							<input type="hidden" name="runId" value={displayedRunId ?? ''} />
+							<button type="submit">Delete this run</button>
+						</form>
+					{/if}
+				</div>
+			{/if}
+			<LiveRunPanel run={studioRun} {workingTitle} {logline} {isLiveSubmitting} {studioError} />
+		</div>
 	</section>
 </main>
 
@@ -166,6 +250,80 @@
 		display: grid;
 		grid-template-columns: minmax(290px, 370px) minmax(0, 1fr);
 		min-height: 100vh;
+	}
+
+	.studio-column {
+		display: grid;
+		align-content: start;
+		gap: 16px;
+		min-width: 0;
+	}
+
+	.run-alert {
+		margin: 24px 24px 0;
+		padding: 12px 14px;
+		border: 1px solid #e9543f;
+		border-radius: 6px;
+		background: #fff1ec;
+		color: #191713;
+	}
+
+	.saved-runs {
+		margin: 24px 24px 0;
+		color: #191713;
+	}
+
+	.saved-runs h2 {
+		margin: 0 0 8px;
+		font-size: 16px;
+	}
+
+	.saved-runs ul {
+		display: grid;
+		gap: 8px;
+		margin: 0;
+		padding: 0;
+		list-style: none;
+	}
+
+	.saved-runs a {
+		color: #0f8f83;
+		font-weight: 800;
+	}
+
+	.saved-runs span {
+		margin-left: 8px;
+		color: #5c564c;
+		font-size: 13px;
+	}
+
+	.run-actions {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 8px;
+		margin: 0 24px;
+	}
+
+	.run-actions form {
+		margin: 0;
+	}
+
+	.run-actions button {
+		min-height: 42px;
+		padding: 0 16px;
+		border: 1px solid #0f8f83;
+		border-radius: 6px;
+		background: #fff8ea;
+		color: #191713;
+		cursor: pointer;
+		font: inherit;
+		font-size: 13px;
+		font-weight: 800;
+	}
+
+	.run-actions button:disabled {
+		cursor: wait;
+		opacity: 0.66;
 	}
 
 	@media (max-width: 1040px) {

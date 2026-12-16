@@ -29,7 +29,11 @@ import { validateForgeRequest } from '#lib/core/contracts/contestForgeContract.j
 import type { ContestBriefPin } from '#lib/core/contracts/contestBriefStoreContract.js';
 import type { ContestResearchPort } from '#lib/core/ports/contestResearchPort.js';
 import type { StoryModuleProvider } from '#lib/core/ports/storyModuleProviderPort.js';
-import { assembleStoryStudioArtifacts } from '#lib/core/domain/storyStudioRunPlan.js';
+import {
+	assembleStoryStudioArtifacts,
+	notShippedStoryStudioSummary,
+	storyStudioRunPlan
+} from '#lib/core/domain/storyStudioRunPlan.js';
 import {
 	createStoryStateFromForgeRequest,
 	storyStateWithAcceptedDebts
@@ -207,6 +211,96 @@ export class RunLiveStoryStudio {
 				trackingEvents: artifacts.flatMap((artifact) => artifact.result?.trackingEvents ?? [])
 			}
 		};
+	}
+
+	async runSavedStep(input: {
+		artifactId: StoryStudioArtifactId;
+		request: ForgeRequest;
+		brief: ContestBrief;
+		artifacts: StoryStudioArtifact[];
+		budgetStartedAtMs?: number;
+	}): Promise<StoryStudioArtifact> {
+		const requestedAt = this.now();
+		const budget = this.createBudget();
+		if (input.budgetStartedAtMs !== undefined) budget.startedAtMs = input.budgetStartedAtMs;
+		const storyState = storyStateForSavedArtifacts(input.request, input.brief, input.artifacts);
+		const executor = new LiveModuleExecutor(this.provider, this.config.executorConfig);
+		const stored = (id: StoryStudioArtifactId) =>
+			input.artifacts.find((artifact) => artifact.id === id) ??
+			createLockedStoryStudioArtifact({
+				id,
+				summary: `${storyStudioArtifactLabels[id]} is not on this saved run.`,
+				nextAction: {
+					label: 'Missing saved step',
+					reason: 'This advance cannot critique an artifact the run does not store.',
+					retryable: false
+				}
+			});
+
+		switch (input.artifactId) {
+			case 'cold-open-lab':
+				return this.runColdOpenLab({
+					request: input.request,
+					executor,
+					storyState,
+					brief: input.brief,
+					requestedAt,
+					budget
+				});
+			case 'binge-debt-ledger':
+				return this.runBingeDebtLedger({
+					request: input.request,
+					executor,
+					coldOpenArtifact: stored('cold-open-lab'),
+					storyState,
+					brief: input.brief,
+					requestedAt,
+					budget
+				});
+			case 'cliffhanger-futures':
+				return this.runCliffhangerFutures({
+					request: input.request,
+					executor,
+					coldOpenArtifact: stored('cold-open-lab'),
+					bingeDebtArtifact: stored('binge-debt-ledger'),
+					storyState,
+					brief: input.brief,
+					requestedAt,
+					budget
+				});
+			case 'trope-mutation-lab':
+				return this.runTropeMutationLab({
+					request: input.request,
+					executor,
+					coldOpenArtifact: stored('cold-open-lab'),
+					bingeDebtArtifact: stored('binge-debt-ledger'),
+					cliffhangerArtifact: stored('cliffhanger-futures'),
+					storyState,
+					brief: input.brief,
+					requestedAt,
+					budget
+				});
+			case 'council-review':
+				return this.runCouncilReview({
+					request: input.request,
+					executor,
+					priorArtifacts: [
+						stored('cold-open-lab'),
+						stored('binge-debt-ledger'),
+						stored('cliffhanger-futures'),
+						stored('trope-mutation-lab')
+					],
+					storyState,
+					brief: input.brief,
+					requestedAt,
+					budget
+				});
+			case 'obsession-graph':
+			case 'drop-off-simulator':
+			case 'ear-test':
+			case 'repeatable-ritual':
+				return notShippedSavedArtifact(input.artifactId);
+		}
 	}
 
 	private async runColdOpenLab(input: {
@@ -609,6 +703,48 @@ function promptContext(input: {
 	requestedAt: Date;
 }): ContestBriefPromptContext {
 	return { brief: input.brief, now: input.requestedAt };
+}
+
+function storyStateForSavedArtifacts(
+	request: ForgeRequest,
+	brief: ContestBrief,
+	artifacts: StoryStudioArtifact[]
+) {
+	const state = createStoryStateFromForgeRequest(request, brief, undefined, {
+		generationMode: 'live-ai'
+	});
+	const bingeDebt = artifacts.find((artifact) => artifact.id === 'binge-debt-ledger');
+	return bingeDebt ? acceptBingeDebtIntoStoryState(state, bingeDebt) : state;
+}
+
+function notShippedSavedArtifact(id: StoryStudioArtifactId): StoryStudioArtifact {
+	const step = storyStudioRunPlan.find((candidate) => candidate.id === id);
+	if (!step) {
+		return createLockedStoryStudioArtifact({
+			id,
+			summary: `${storyStudioArtifactLabels[id]} is not shipped yet.`,
+			nextAction: {
+				label: 'Live module not shipped',
+				reason: 'This step stays in the Story Studio run order and does not generate yet.',
+				retryable: false
+			}
+		});
+	}
+
+	return {
+		id,
+		label: storyStudioArtifactLabels[id],
+		status: 'locked',
+		summary: notShippedStoryStudioSummary(step),
+		issues: [],
+		wave: step.wave,
+		availability: 'not-shipped',
+		nextAction: {
+			label: 'Live module not shipped',
+			reason: 'This step stays in the Story Studio run order and does not generate yet.',
+			retryable: false
+		}
+	};
 }
 
 function acceptBingeDebtIntoStoryState(
