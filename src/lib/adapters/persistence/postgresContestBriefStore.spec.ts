@@ -340,7 +340,8 @@ describe('postgres contest brief store', () => {
 	it('is one of the only application sources that speaks SQL', () => {
 		const allowed = new Set([
 			path.join(srcRoot, 'lib', 'adapters', 'persistence', 'postgresAccessQuota.ts'),
-			path.join(srcRoot, 'lib', 'adapters', 'persistence', 'postgresContestBriefStore.ts')
+			path.join(srcRoot, 'lib', 'adapters', 'persistence', 'postgresContestBriefStore.ts'),
+			path.join(srcRoot, 'lib', 'adapters', 'persistence', 'postgresStoryRun.ts')
 		]);
 		const offenders: string[] = [];
 

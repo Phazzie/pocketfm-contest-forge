@@ -20,7 +20,13 @@ export interface StudioDraftCookies {
 	set(
 		name: string,
 		value: string,
-		options: { path: string; httpOnly: boolean; sameSite: 'lax'; maxAge: number }
+		options: {
+			path: string;
+			httpOnly: boolean;
+			sameSite: 'lax';
+			maxAge: number;
+			secure?: boolean;
+		}
 	): void;
 	delete(name: string, options: { path: string }): void;
 }

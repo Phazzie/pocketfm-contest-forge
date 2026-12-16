@@ -32,6 +32,10 @@ describe('live studio quota wiring', () => {
 			expect(data.initialStudioRun.contestFreshness.status).toBe('stale');
 			expect(data.initialStudioRun.contestFreshness.staleAfter).toMatch(/^2026-06-05T/);
 			expect(data.quotaSubmissionId.length).toBeGreaterThan(0);
+			expect(data.libraryStatus).toBe('unconfigured');
+			expect(data.currentRun).toBeNull();
+			expect(data.savedRuns).toEqual([]);
+			expect(data.canContinue).toBe(false);
 		} finally {
 			if (previous === undefined) delete process.env.DATABASE_URL;
 			else process.env.DATABASE_URL = previous;
@@ -44,34 +48,47 @@ describe('live studio quota wiring', () => {
 			source.indexOf('export async function load'),
 			source.indexOf('export const actions')
 		);
-		const actionSource = source.slice(source.indexOf('runLiveStudio'));
-		const quotaAt = actionSource.indexOf('consumeLiveRunQuota');
-		const briefAt = actionSource.indexOf('pinLiveContestBrief');
-		const providerAt = actionSource.indexOf('createStoryModuleProviderFromEnv');
+		const startSource = source.slice(
+			source.indexOf('runLiveStudio:'),
+			source.indexOf('advanceStoryRun:')
+		);
+		const advanceSource = source.slice(
+			source.indexOf('advanceStoryRun:'),
+			source.indexOf('deleteStoryRun:')
+		);
 
-		expect(loadSource).not.toContain('DATABASE_URL');
-		expect(loadSource).not.toContain('postgres');
 		expect(loadSource).not.toContain('consumeLiveRunQuota');
+		expect(loadSource).not.toContain('createStoryModuleProviderFromEnv');
 		expect(loadSource).toContain('currentIdentity');
 		expect(loadSource).not.toContain('@supabase');
-		expect(actionSource).toMatch(
-			/openPort:\s*\(\)\s*=>\s*postgresAccessQuotaFromEnv\(DATABASE_URL\)/
-		);
-		expect(actionSource).toContain('liveActionData(submittedRequest, quotaFailure)');
-		expect(actionSource).toContain('submittedRequest');
-		expect(actionSource).not.toContain('InMemoryAccessQuota');
-		expect(actionSource).not.toContain('unknown-client');
-		expect(actionSource).toContain('resolveLiveRunAccess');
-		expect(actionSource).toContain('clientKey: access.quotaKey');
-		expect(actionSource).not.toContain('clientKey: clientAddress');
-		expect(actionSource).not.toContain('@supabase');
-		expect(actionSource).toContain('quotaSubmissionId');
-		expect(actionSource).toMatch(/case 'SIGN_IN_REQUIRED':\s*return 401;/);
-		expect(actionSource).toMatch(/case 'AUTH_UNAVAILABLE':\s*return 503;/);
-		expect(actionSource).toMatch(/case 'LOGIN_MISCONFIGURED':\s*return 503;/);
-		expect(actionSource).toContain('rememberStudioDraft(cookies, studioDraft)');
-		expect(actionSource).toContain('rememberStudioDraft(event.cookies, studioDraft)');
-		expect(actionSource).toContain('studioDraft');
+		expect(loadSource).toContain('postgresStoryRunFromEnv');
+		expect(loadSource).toContain('currentRunRequest');
+		expect(loadSource).toContain('currentRunModel');
+		expect(startSource).toContain('postgresAccessQuotaFromEnv(DATABASE_URL)');
+		expect(startSource).toContain('startStoryRun');
+		expect(startSource).not.toContain('createStoryModuleProviderFromEnv');
+		expect(startSource).toContain('submittedRequest');
+		expect(startSource).not.toContain('InMemoryAccessQuota');
+		expect(startSource).not.toContain('unknown-client');
+		expect(startSource).toContain('resolveLiveRunAccess');
+		expect(startSource).not.toContain('clientKey: clientAddress');
+		expect(startSource).not.toContain('@supabase');
+		expect(startSource).toContain('quotaSubmissionId');
+		expect(source).toMatch(/case 'SIGN_IN_REQUIRED':\s*return 401;/);
+		expect(source).toMatch(/case 'AUTH_UNAVAILABLE':\s*return 503;/);
+		expect(source).toMatch(/case 'LOGIN_MISCONFIGURED':\s*return 503;/);
+		expect(source).toContain('rememberStudioDraft(cookies, studioDraft)');
+		expect(source).toContain('rememberStudioDraft(event.cookies, studioDraft)');
+		expect(source).toContain('studioDraft');
+		expect(advanceSource).toContain('createStoryModuleProviderFromEnv');
+		expect(advanceSource).toContain('runSavedStep');
+		expect(advanceSource).not.toContain('consumeLiveRunQuota');
+		expect(advanceSource).not.toContain('postgresAccessQuotaFromEnv');
+		expect(advanceSource).toContain("stringValue(formData, 'runId')");
+		expect(advanceSource).not.toContain('cookies.get(storyRunCookieName)');
+		const page = readFileSync(new URL('./+page.svelte', import.meta.url), 'utf8');
+		expect(page).toContain('data.currentRunRequest');
+		expect(page).toContain('name="runId"');
 
 		const panel = readFileSync(
 			new URL('../lib/components/story-studio/SeedPanel.svelte', import.meta.url),
@@ -89,16 +106,21 @@ describe('live studio quota wiring', () => {
 			panel.indexOf("identity.status === 'misconfigured'")
 		);
 		expect(signedOut).toContain('studioDraftFields');
-		expect(actionSource).toContain('nextQuotaSubmissionId');
+		expect(source).toContain('nextQuotaSubmissionId');
+		expect(startSource).not.toContain('InMemoryContestBriefStore');
+		expect(source).toMatch(/case 'QUOTA_STORE_UNAVAILABLE':\s*return 503;/);
+		expect(source).toMatch(/case 'BRIEF_STORE_UNAVAILABLE':\s*return 503;/);
+		expect(source).toMatch(/case 'RUN_STORE_UNAVAILABLE':\s*return 503;/);
+		const startUseCase = readFileSync(
+			new URL('../lib/application/startStoryRun.ts', import.meta.url),
+			'utf8'
+		);
+		const quotaAt = startUseCase.indexOf('consumeLiveRunQuota');
+		const briefAt = startUseCase.indexOf('pinLiveContestBrief');
+		const writeAt = startUseCase.indexOf('runs.port.start');
 		expect(quotaAt).toBeGreaterThan(-1);
 		expect(briefAt).toBeGreaterThan(quotaAt);
-		expect(providerAt).toBeGreaterThan(briefAt);
-		expect(actionSource).toContain('if (quotaFailure)');
-		expect(actionSource).toContain('if (!pinnedBrief.ok)');
-		expect(actionSource).toContain('liveActionData(submittedRequest, pinnedBrief.failure)');
-		expect(actionSource).toContain('.run(submittedRequest, pinnedBrief.pin)');
-		expect(actionSource).not.toContain('InMemoryContestBriefStore');
-		expect(actionSource).toMatch(/case 'QUOTA_STORE_UNAVAILABLE':\s*return 503;/);
-		expect(actionSource).toMatch(/case 'BRIEF_STORE_UNAVAILABLE':\s*return 503;/);
+		expect(writeAt).toBeGreaterThan(briefAt);
+		expect(startUseCase).not.toContain('createStoryModuleProviderFromEnv');
 	});
 });
